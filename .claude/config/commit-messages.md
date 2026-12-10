@@ -7,7 +7,7 @@ ADD: suggest age-based clean-up after archiving old mail
 
 CHG: show rule ideas only after a repeated correction
 
-FIX: count protected senders on nl.abnamro.com
+FIX: recognise protected senders on subdomains
 
 DEL: remove automatic filing after sort
 

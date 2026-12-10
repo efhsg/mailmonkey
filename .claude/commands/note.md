@@ -6,7 +6,7 @@ label: Note
 
 # Note
 
-Follow the skill contract in `.claude/skills/note.md`.
+Follow `.claude/skills/note.md`.
 
 ## Title
 

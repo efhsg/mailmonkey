@@ -9,7 +9,7 @@
 > - correctie-voorbeelden (§1.2);
 > - regelronde (§1.3);
 > - frictiemetingen (§2.1);
-> - testset (§2.2).
+> - sorteerkwaliteit (§2.2, hier nog "testset" genoemd).
 >
 > Die specs zijn leidend voor de bouw. Dit document blijft het overkoepelende ontwerp, met §1.4 en §2.3 die nog niet zijn uitgewerkt.
 

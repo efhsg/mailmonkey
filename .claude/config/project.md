@@ -10,13 +10,23 @@ Single source of truth for project-specific operations.
 | Runtime | Claude artifact runtime (claude.ai), used in the Claude desktop app |
 | Capabilities | `sample` (Claude), `mcp` (servers `Gmail`, `host:outlook`), `db` + `user` (private storage), `desktop` |
 | Outlook connector | Python 3, `outlook-connector/outlook_mcp.py` (MCP SDK, MSAL, httpx) |
-| Test Framework | None; mock tests in the browser (`mock-testing.md`) |
+| Test Framework | Browser mock harness in `test/` (`mock-testing.md`) |
 | PromptManager | Project "Mailmonkey" (label MAM), stack Static, root `/projects/mam/mailmonkey` |
 
 **Host-native**: nothing runs in a container. The Outlook connector runs from its own venv in
 `~/.local/share/outlook-connector`, started by the Claude desktop app as MCP server `outlook`.
 
 **Git & GitHub**: public repository `efhsg/mailmonkey`, branch `main`.
+
+## Where work runs
+
+Work happens in two places with different tools. When a task needs the other place, finish what
+fits here and hand over with the branch or commit that is ready.
+
+| Place | Has | Suits |
+|-------|-----|-------|
+| PromptManager run (AI Chat, container `pma_yii`, `/projects/mam/mailmonkey`) | Git with push, Python, Node, and PromptManager's built-in commands such as `/validate-spec`. No browser tools, no artifacts tools, no mail connectors; the general `promptmanager` MCP server fails to start in AI Chat runs of every project (a PromptManager issue, seen 2026-12-10). | Specs, building, review, finalize, commit-push |
+| Claude desktop app, Code tab on the host (`/opt/dev/mam/mailmonkey`) | Built-in browser, artifacts tools, Gmail and Outlook connectors | `/mock-test`, `/publish`, checks against the real mailbox |
 
 ## Commands
 
@@ -34,6 +44,12 @@ node --check /path/to/extracted.js
 python3 -m py_compile outlook-connector/outlook_mcp.py
 ```
 
+### Mock test server
+
+```bash
+python3 -I test/serve.py 8765
+```
+
 ### Validate a spec
 
 PromptManager action `validate-spec`, one repository-relative target per call:
@@ -44,7 +60,8 @@ PromptManager action `validate-spec`, one repository-relative target per call:
 | Type | Location |
 |------|----------|
 | App | `inbox-app/index.html` |
-| Outlook connector | `outlook-connector/` (`SETUP.md`, `outlook_mcp.py`, `requirements.txt`) |
+| Outlook connector | `outlook-connector/` (`SETUP.md`, `outlook_mcp.py`, `requirements.txt`, `install.sh`) |
+| Mock test harness | `test/` (`serve.py`, `mock-claude.js`, `fixtures.js`, `core.js`) |
 | Feature specs | `.ai/features/<name>/spec.md` |
 | PRD linter config | `.ai/config/prd-linter.yaml` |
 | Design documents (Dutch) | `.ai/design/`: `SPEC-leren.md` (learning loop), `REVIEW-SPEC-leren.md`, `FEATURES.md` (backlog) |

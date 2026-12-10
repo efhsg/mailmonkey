@@ -1,17 +1,13 @@
 # Publishing
 
-Rule: `.claude/rules/publishing.md`.
+Why: `.claude/rules/publishing.md`. The committed `index.html` is what gets published, so Git and the live version stay equal.
 
 ## Steps
 
-1. Read the live version (`get_artifact`). Publish with that version as `base_version`.
-2. On a version conflict:
-   - read the live page;
-   - diff it against the local file;
-   - merge, never overwrite.
+1. Read the live version (`get_artifact`) and publish `inbox-app/index.html` with that version as `base_version`.
+2. A version conflict means someone else changed the live page: read it, diff it against the local file and merge.
 3. A new tool or capability is declared first (`declare_capabilities`), then published.
-4. Commit the same `index.html` afterwards, so that Git and the live version stay equal.
-5. Tell the owner to close and reopen the Inbox Manager window.
+4. Tell the owner to close and reopen the Inbox Manager window.
 
 ## Runtime limits
 
@@ -23,6 +19,8 @@ Rule: `.claude/rules/publishing.md`.
 
 ## Outlook connector
 
-The installed copy lives in `~/.local/share/outlook-connector`. After a change:
-1. copy `outlook-connector/outlook_mcp.py` there;
-2. ask the owner to restart the Claude desktop app.
+The Claude desktop app runs the installed copy in `~/.local/share/outlook-connector`. After a
+change, run `sh outlook-connector/install.sh` (it copies the changed files, installs
+dependencies when `requirements.txt` changed, and compiles), then ask the owner to restart the
+Claude desktop app. `sh outlook-connector/install.sh --check` tells whether the installed copy
+is current.

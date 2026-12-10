@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mock-test",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-I", "test/serve.py", "8765"],
+      "port": 8765
+    }
+  ]
+}

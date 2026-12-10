@@ -26,10 +26,11 @@ It runs as a [Claude artifact](https://claude.ai): a single HTML page that uses 
 |---|---|
 | [`inbox-app/index.html`](inbox-app/index.html) | The whole app: one self-contained page (HTML, CSS, JavaScript). |
 | [`outlook-connector/`](outlook-connector/) | A small local MCP server (Python) that gives Claude access to Outlook.com through Microsoft Graph. See [SETUP.md](outlook-connector/SETUP.md). |
+| [`test/`](test/) | Browser mock harness: serves the app with a mocked Claude runtime and invented test mail. |
 | [`.ai/features/`](.ai/features/) | Build specs in PromptManager's PRD format, one folder per feature (Dutch). Validate with PromptManager's `validate-spec`. |
 | [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md), [`.claude/`](.claude/) | Instructions for AI agents: rules, project config, skills and slash commands (`/new-spec`, `/mock-test`, `/finalize-changes`, `/commit-push`, `/publish`, …). `CLAUDE.md` is the single source; `AGENTS.md` points Codex and Antigravity to it. |
 | [`.ai/design/FEATURES.md`](.ai/design/FEATURES.md) | Feature backlog, to review point by point (Dutch). |
-| [`.ai/design/SPEC-leren.md`](.ai/design/SPEC-leren.md) | Spec for learning from behaviour: a decision log, corrections as examples, a weekly rule round, a test set (Dutch). |
+| [`.ai/design/SPEC-leren.md`](.ai/design/SPEC-leren.md) | Spec for learning from behaviour: a decision log, corrections as examples, a weekly rule round, a sorting-quality comparison (Dutch). |
 | [`.ai/design/ROL-email-expert.md`](.ai/design/ROL-email-expert.md) | Reviewer role: an email-management expert, for design reviews with Claude (Dutch). |
 | [`.ai/design/REVIEW-SPEC-leren.md`](.ai/design/REVIEW-SPEC-leren.md) | That expert's review of the learning spec (Dutch). |
 

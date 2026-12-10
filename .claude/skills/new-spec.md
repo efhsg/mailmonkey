@@ -1,41 +1,20 @@
 ---
 name: new-spec
-description: Create a PRD spec for a new feature under .ai/features/<name>/
-area: workflow
-provides:
-  - spec_creation
-depends_on:
-  - rules/workflow.md
-  - rules/hard-rules.md
-  - skills/validate-spec.md
+description: Write a spec that lets a builder build the right feature
 ---
 
 # New Spec
 
-Write a functional spec (what and why, not how) in PromptManager's PRD format.
+**Goal:** a spec that says what the owner needs and why, so a builder builds the right thing
+without guessing. How it is built belongs in a `plan.md` next to it.
 
-## When to Use
+**What matters**
+- Start from the owner's request and `rules/owner-needs.md`; read related specs in
+  `.ai/features/` and the design documents in `.ai/design/`.
+- Format: `.claude/templates/spec-prd.md` (PromptManager's PRD template), written in Dutch, at
+  `.ai/features/<name>/spec.md`, with a slug unique across specs.
+- Acceptance criteria describe what the owner can observe.
+- Say what is out of scope and why, so nobody fills the gap with a guess.
+- `validate-spec` checks the format.
 
-- The user calls `/new-spec` with a feature description.
-- New work needs a spec before it is built (`rules/workflow.md` → PRD Specs).
-
-## Algorithm
-
-1. **Name.** Derive a folder name (kebab-case) and a slug matching `^[a-z][a-z0-9-]{2,23}$`
-   that no other `.ai/features/*/spec.md` uses.
-2. **Sources.** Read the request, related specs in `.ai/features/`, the design documents in
-   `.ai/design/` and `rules/hard-rules.md`. The spec may never contradict a hard rule.
-3. **Write.** Copy `.claude/templates/spec-prd.md` to `.ai/features/<name>/spec.md` and fill
-   sections 1–7, in Dutch. Optional sections 8–10 only when they apply; remove them otherwise.
-   - Every acceptance criterion `AC-<slug>N` ends in a testable verb from the template.
-   - Every "Niet in scope" bullet has a reason after ` — `.
-   - No function names, code or config keys (`.ai/config/prd-linter.yaml`).
-4. **Validate** per `skills/validate-spec.md` and fix findings until exit 0.
-
-## Output
-
-Report the spec path, slug, number of ACs and open points. End with:
-
-```text
-Review spec / Start building / Stop?
-```
+**Done when** the spec validates and the owner can see what will be built, and what will not.

@@ -3,28 +3,27 @@
 ## Development speed
 
 No gates, questions or reporting without a concrete need. Choose the fastest route that is
-correct and safe.
+correct and safe. Ask only for a real scope choice or something irreversible.
 
-## Collaboration and instruction priority
+## Instruction priority
 
-Session instructions, then the user's task, then repository rules. Ask only for a real
-scope choice or something irreversible.
+Session instructions, then the user's task, then repository rules.
+
+## Fix causes, not symptoms
+
+Solve a problem at the first level that works: remove what adds nothing, give the missing
+fact, sharpen the goal. Add a rule only when nothing else works, and say why.
 
 ## One owner per agreement
 
-Each agreement lives in one place; others refer to it. A new rule replaces an old one; keep
-`CLAUDE.md` plus `.claude/rules/` under 7,000 characters.
+Each agreement lives in one place; others refer to it. Keep `CLAUDE.md` plus
+`.claude/rules/` under 7,000 characters.
 
-## Read sources and follow running tools
+## Specs
 
-Read instructions fully; follow a running tool until its final status.
+New work starts from `.ai/features/<name>/spec.md` (PromptManager's PRD format). When a
+feature is fully built, its folder moves to `.ai/features/.archive/<name>/`.
 
-## PRD Specs
+## Self-check
 
-Feature: `.ai/features/<name>/spec.md` in PromptManager's PRD format; validate with
-PromptManager's `validate-spec`, one spec per call. When a feature is fully implemented, move
-its folder in the same change to `.ai/features/.archive/<name>/` and update links to it.
-
-## Code Review
-
-Self-check first: correct, consistent, complete, DRY, YAGNI, KISS.
+Before handing over: correct, consistent, complete, and no more than the task needs.

@@ -31,6 +31,9 @@ your mailbox. It's free.
 
 ## 2. Install and sign in
 
+From the repository, `sh outlook-connector/install.sh` installs or updates the connector in
+`~/.local/share/outlook-connector` (including its `.venv`). The steps below do the same by hand.
+
 In a terminal, in this folder:
 
 ```bash

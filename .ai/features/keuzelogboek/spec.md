@@ -11,7 +11,7 @@
 
 **Kernbericht (één zin):** De app legt elke beslissing van de eigenaar vast en toont per categorie hoe goed Claude sorteert, zodat de verdere leerstappen een betrouwbare basis hebben.
 
-Nu leert de app alleen als de eigenaar een regelvoorstel accepteert; alle andere keuzes gaan verloren. De review van `.ai/design/SPEC-leren.md` liet zien dat niet elke keuze hetzelfde betekent. Een **categorie-correctie** (Change category, of verplaatsen naar een andere map dan voorgesteld) zegt dat de indeling fout was. Een **verwerkingskeuze** (archiveren of lezen in de lane) zegt alleen wat de eigenaar met de mail deed. Dit logboek maakt dat onderscheid vanaf het begin. Het is de basis voor de specs correctie-voorbeelden, regelronde, frictiemetingen en testset.
+Nu leert de app alleen als de eigenaar een regelvoorstel accepteert; alle andere keuzes gaan verloren. De review van `.ai/design/SPEC-leren.md` liet zien dat niet elke keuze hetzelfde betekent. Een **categorie-correctie** (Change category, of verplaatsen naar een andere map dan voorgesteld) zegt dat de indeling fout was. Een **verwerkingskeuze** (archiveren of lezen in de lane) zegt alleen wat de eigenaar met de mail deed. Dit logboek maakt dat onderscheid vanaf het begin. Het is de basis voor de specs correctie-voorbeelden, regelronde, frictiemetingen en sorteerkwaliteit.
 
 Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-leren.md`.
 
@@ -65,7 +65,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 | Opslaan in de privé-opslag mislukt | De knop reageert gewoon; de app meldt eenmalig dat het logboek niet bijgewerkt kon worden en verliest geen mailactie. |
 | Bulkactie over 200 mails | Eén gebeurtenis met aantal en verwijzingen; de knoppen worden er niet trager van. |
 | Categorie met minder dan 10 beoordeelde mails | Score toont "te weinig om te oordelen" in plaats van een percentage. |
-| Eigenaar wist alles | Logboek, score, late vangsten en de gegevens van andere leerstappen (testset, metingen) zijn leeg. |
+| Eigenaar wist alles | Logboek, score, late vangsten en de gegevens van andere leerstappen (meetset voor sorteerkwaliteit, metingen) zijn leeg. |
 | Gebeurtenis ouder dan 180 dagen | Valt bij het openen van de app weg en telt niet meer mee. |
 | Opslag heeft een groottegrens per document | De app verdeelt het logboek zo dat de grens niet wordt bereikt (zie OP-keuzelog-A). |
 
@@ -90,7 +90,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 
 - **Raakt:** alle actieknoppen (per mail en bulk), Change category, Undo, regelvoorstellen, Your voice.
 - **Blokkeert:** n.v.t. — het logboek bouwt alleen voort op wat al bestaat.
-- **Blokkeert-door:** correctie-voorbeelden, regelronde, frictiemetingen en testset wachten op dit logboek.
+- **Blokkeert-door:** correctie-voorbeelden, regelronde, frictiemetingen en sorteerkwaliteit wachten op dit logboek.
 - **Effect op bestaande data:** geen; bestaande regels, sorteringen en concepten blijven ongewijzigd. Het logboek begint leeg.
 - **Effect op bestaande gebruikers:** de eigenaar ziet een nieuw blok in Your voice; de mailflow verandert niet.
 

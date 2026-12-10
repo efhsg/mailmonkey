@@ -8,8 +8,6 @@ token_cache.json
 *.token.json
 .env
 
-# Local test pages
-.test/
 
 # Claude Code local settings
 .claude/settings.local.json

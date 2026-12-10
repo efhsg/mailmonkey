@@ -79,7 +79,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 - AC-voorbeelden4 — De selectie weigert elke correctie die een beschermde afzender lager zet.
 - AC-voorbeelden5 — De selectie bevat per afzender en doelcategorie maximaal 2 voorbeelden.
 - AC-voorbeelden6 — Bij 0 correcties produceert de app dezelfde sorteeropdracht als nu, plus de zin over twijfel.
-- AC-voorbeelden7 — Na invoeren toont de treffer-score uit het keuzelogboek na een week gebruik geen daling, en de testset (zodra die er is) passeert de publicatieregel.
+- AC-voorbeelden7 — Na invoeren toont de treffer-score uit het keuzelogboek na een week gebruik geen daling, en de vergelijking uit sorteerkwaliteit (zodra die er is) passeert de publicatieregel.
 
 ---
 

@@ -1,38 +1,22 @@
 ---
 name: validate-spec
-description: Validate a PRD spec with PromptManager's spec linter
-area: validation
-provides:
-  - spec_validation
-depends_on:
-  - rules/workflow.md
+description: Check a spec against PromptManager's PRD format
 ---
 
 # Validate Spec
 
-Mechanically check a spec against PromptManager's PRD rules (R1–R12) and the forbidden-token
-list in `.ai/config/prd-linter.yaml`.
+**Goal:** a spec that PromptManager accepts, so Loops and reviews can rely on it.
 
-## Inputs
+- In a PromptManager run: PromptManager's built-in `validate-spec`, one spec per call, with
+  `target` `.ai/features/<name>/spec.md`.
+- Elsewhere: PromptManager's script, from the repository root. It lives in
+  `/var/www/worktree/promptmanager/` inside the PromptManager container and in
+  `/opt/dev/pma/promptmanager/` on the host.
 
-- `target`: a repository-relative `.ai/features/<name>/spec.md`; without it, every spec under
-  `.ai/features/` except `.archive/`.
+  ```bash
+  python3 -I <promptmanager>/scripts/validate-spec.py --repo-root . --all
+  ```
 
-## Algorithm
+- Forbidden implementation words: `.ai/config/prd-linter.yaml`.
 
-1. **In a PromptManager run** with the `validate-spec` action: call it once per spec with
-   `{"target": ".ai/features/<name>/spec.md"}`.
-2. **Otherwise**, run PromptManager's script from the repository root. Inside the PromptManager
-   container the script lives under `/var/www/worktree/promptmanager/`, on the host under
-   `/opt/dev/pma/promptmanager/`:
-
-   ```bash
-   python3 -I <promptmanager>/scripts/validate-spec.py --repo-root . <target>
-   python3 -I <promptmanager>/scripts/validate-spec.py --repo-root . --all
-   ```
-
-3. Only exit code 0 with complete output is a pass. Report each finding with its rule (R1–R12).
-
-## Stop Points
-
-- Neither the action nor the script is available: report validation as unknown, not as passed.
+**Done when** the result is known: passed, findings with their rule, or unknown because no validator ran.
