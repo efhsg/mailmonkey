@@ -95,7 +95,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 ## 7. Impact op bestaande flows en data **[verplicht]**
 
 - **Raakt:** Your voice, de mailweergave (knop Must never miss), het publiceren van nieuwe versies.
-- **Blokkeert:** keuzelogboek moet eerst af zijn; minimaal 200 mails voor een betrouwbare vergelijking.
+- **Blokkeert:** keuzelogboek moet eerst af zijn; minimaal 200 mails voor een betrouwbare vergelijking. Het keuzelogboek legt alleen categorie-correcties vast; bevestigingen (treffers) moet deze spec zelf laten vastleggen.
 - **Blokkeert-door:** elke latere wijziging aan de sorteeropdracht of correctie-voorbeelden gaat langs deze vergelijking.
 - **Effect op bestaande data:** nieuwe gegevens in de privé-opslag (inclusief previews, zie OP-sorteerkwaliteit-A); bestaande data verandert niet.
 - **Effect op bestaande gebruikers:** extra Claude-gebruik alleen bij een vergelijking (ongeveer 20 aanroepen per variant bij 500 mails).

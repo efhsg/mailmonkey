@@ -89,7 +89,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 ## 7. Impact op bestaande flows en data **[verplicht]**
 
 - **Raakt:** de bestaande regelvoorstellen per klik, de regels onder Your voice, de lijst afgewezen voorstellen.
-- **Blokkeert:** keuzelogboek moet eerst af zijn.
+- **Blokkeert:** keuzelogboek moet eerst af zijn. Dat logboek legt alleen categorie-correcties vast; de bevestigingen en verwerkingskeuzes voor de uitzonderingen en opruimregels moet deze spec zelf laten vastleggen.
 - **Blokkeert-door:** n.v.t.
 - **Effect op bestaande data:** bestaande regels en afgewezen voorstellen blijven gelden; de ronde voegt alleen toe na goedkeuring.
 - **Effect op bestaande gebruikers:** minder losse kaartjes (zie OP-regelronde-A), één weekoverzicht.

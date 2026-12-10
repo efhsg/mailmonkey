@@ -90,7 +90,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 ## 7. Impact op bestaande flows en data **[verplicht]**
 
 - **Raakt:** actieknoppen, Finish-knop, foutmeldingen bij acties, Sort now, de "All done!"-melding, Your voice.
-- **Blokkeert:** keuzelogboek moet eerst af zijn (late vangsten, score en verwarringsmatrix komen daaruit).
+- **Blokkeert:** keuzelogboek moet eerst af zijn (late vangsten komen daaruit). Score, verwarringsmatrix, bulk en Undo-tellingen legt het keuzelogboek niet vast; die moet deze spec zelf laten vastleggen.
 - **Blokkeert-door:** de wekelijkse ontwikkelronde (SPEC-leren §2.3) wacht op deze metingen.
 - **Effect op bestaande data:** geen.
 - **Effect op bestaande gebruikers:** een nieuw overzicht onder Your voice; de mailflow verandert niet.
