@@ -1,0 +1,29 @@
+# PRD-linter forbidden-token-lijst (R9) voor mailmonkey
+#
+# Gelezen door PromptManager's validate-spec (scripts/validate-spec.py --repo-root <mailmonkey>).
+# Doel: implementatie-grens afdwingen in .ai/features/**/spec.md.
+# Elk patroon is een Python-regex; match buiten fenced code blocks => R9-violation.
+# Afgeleid van de PromptManager-lijst, zonder de PHP/Yii-specifieke patronen.
+
+forbidden_patterns:
+  # JavaScript-syntax
+  - '\bfunction\s+\w+\s*\([^)]*\)\s*\{'                # function-declaratie met body
+  - '^\s*(const|let|var)\s+\w+\s*=\s*\S'               # variabele-declaratie
+  - '\basync\s+function\b'
+  - '=>\s*\{'                                          # arrow function met body
+
+  # Python-syntax (outlook-connector)
+  - '^\s*def\s+\w+\s*\('
+  - '^\s*(from\s+\w[\w.]*\s+)?import\s+\w'
+
+  # Package-management
+  - '\bnpm\s+(install|i|add|uninstall)\s+[-\w@/]+'
+  - '\byarn\s+add\s+[-\w@/]+'
+  - '\bpip3?\s+install\s+\w'
+
+  # JS imports
+  - '^\s*import\s+.+\s+from\s+[''"]'
+  - '^\s*const\s+\w+\s*=\s*require\s*\('
+
+  # Env / config keys
+  - '^\s*[A-Z_][A-Z0-9_]{3,}\s*=\s*\S'                 # ENV_VAR=value op eigen regel

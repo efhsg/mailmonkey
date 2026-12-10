@@ -4,6 +4,15 @@
 **Datum:** 10 december 2026
 **Hoort bij:** `index.html` (de app), `FEATURES.md` (backlog), `REVIEW-SPEC-leren.md` (review door de e-mailexpert)
 
+> **Bouwspecs.** Fase 1 en 2 zijn uitgewerkt als PRD-specs voor PromptManager onder `.ai/features/`:
+> - keuzelogboek (§1.1);
+> - correctie-voorbeelden (§1.2);
+> - regelronde (§1.3);
+> - frictiemetingen (§2.1);
+> - testset (§2.2).
+>
+> Die specs zijn leidend voor de bouw. Dit document blijft het overkoepelende ontwerp, met §1.4 en §2.3 die nog niet zijn uitgewerkt.
+
 De app moet beter worden van het eigen gebruik. Dat gebeurt in twee lussen:
 
 - **Lus 1:** de app leert van jouw keuzes en sorteert en adviseert daardoor beter.
