@@ -10,3 +10,6 @@ token_cache.json
 
 # Local test pages
 .test/
+
+# Claude Code local settings
+.claude/settings.local.json

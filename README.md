@@ -27,7 +27,7 @@ It runs as a [Claude artifact](https://claude.ai): a single HTML page that uses 
 | [`inbox-app/index.html`](inbox-app/index.html) | The whole app: one self-contained page (HTML, CSS, JavaScript). |
 | [`outlook-connector/`](outlook-connector/) | A small local MCP server (Python) that gives Claude access to Outlook.com through Microsoft Graph. See [SETUP.md](outlook-connector/SETUP.md). |
 | [`.ai/features/`](.ai/features/) | Build specs in PromptManager's PRD format, one folder per feature (Dutch). Validate with PromptManager's `validate-spec`. |
-| [`.ai/ai-context.md`](.ai/ai-context.md) | Project context for AI agents: runtime limits, hard rules, how to test and publish (Dutch). |
+| [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md), [`.claude/`](.claude/) | Instructions for AI agents: hard rules, testing, publishing, commit format. `CLAUDE.md` is the single source; `AGENTS.md` points Codex and Antigravity to it. |
 | [`inbox-app/FEATURES.md`](inbox-app/FEATURES.md) | Feature backlog, to review point by point (Dutch). |
 | [`inbox-app/SPEC-leren.md`](inbox-app/SPEC-leren.md) | Spec for learning from behaviour: a decision log, corrections as examples, a weekly rule round, a test set (Dutch). |
 | [`inbox-app/ROL-email-expert.md`](inbox-app/ROL-email-expert.md) | Reviewer role: an email-management expert, for design reviews with Claude (Dutch). |
