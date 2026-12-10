@@ -17,3 +17,4 @@ Each agreement has one owner; this file only points to it.
 - Commands (syntax checks, spec validation): `.claude/config/project.md` → Commands
 - Tests: `.claude/rules/testing.md` decides when tests run; how: `.claude/config/mock-testing.md`
 - Publishing the artifact: `.claude/rules/publishing.md` → `.claude/config/publishing.md`
+- Skills and slash commands: `.claude/skills/index.md`

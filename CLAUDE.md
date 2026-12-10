@@ -5,6 +5,7 @@ JavaScript) plus a local Python MCP server for Outlook.com.
 
 All files in `.claude/rules/` apply. Commands and structure: `.claude/config/project.md`.
 Specs: `.ai/features/<name>/spec.md`.
+Use `.claude/skills/index.md` to look up a skill when needed.
 Never commit secrets or personal data. Ask before deleting untracked files.
 
 ## Project Scale
