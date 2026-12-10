@@ -636,32 +636,56 @@ const DAY = 864e5;
 function ageDays(m) { const t = Date.parse(m.received); return isNaN(t) ? 0 : (Date.now() - t) / DAY; }
 function weeksLabel(d) { return d % 7 === 0 ? (d / 7) + (d === 7 ? ' week' : ' weeks') : d + ' days'; }
 function oldOnes(cat, list) { const r = (st.profile.ageRules || []).find((x) => x.cat === cat); return r ? { r, list: list.filter((m) => m.t && m.t.cat === cat && ageDays(m) > r.days) } : null; }
-function ruleSig(o, cat) { return [o.type, o.key || '', o.rule ? (o.rule.from || o.rule.cat) + ':' + (o.rule.words || [o.rule.days]).join('|') : '', o.text || '', cat].join('>'); }
+function ruleSig(o, cat) { if (o.sig) return o.sig; return [o.type, o.key || '', o.rule ? (o.rule.from || o.rule.cat) + ':' + (o.rule.words || [o.rule.days]).join('|') : '', o.text || '', cat].join('>'); }
 function senderHit(key, m) { return key[0] === '@' ? domainOf(m) === key.slice(1) || domainOf(m).endsWith('.' + key.slice(1)) : addrOf(m) === key; }
 function matchHit(r, m) { const subj = String(m.subject || '').toLowerCase(); return senderHit(r.from, m) && (r.words || []).some((w) => subj.includes(w)); }
 function matchLabel(r) { return 'Mail from ' + (r.from[0] === '@' ? r.from.slice(1) : r.from) + ' with ' + r.words.map((w) => '"' + w + '"').join(' or ') + ' in the subject'; }
+// G6: senders with deadlines. Rule ideas never push their mail below Needs reply.
+const PROTECTED_DEFAULT = ['belastingdienst.nl', 'uwv.nl', 'mijnoverheid.nl', 'overheid.nl', 'svb.nl', 'duo.nl', 'cjib.nl', 'rdw.nl', 'toeslagen.nl',
+  'abnamro.nl', 'abnamro.com', 'ing.nl', 'ing.com', 'rabobank.nl', 'rabobank.com', 'snsbank.nl', 'asnbank.nl', 'regiobank.nl', 'triodos.nl', 'knab.nl', 'bunq.com',
+  'zilverenkruis.nl', 'cz.nl', 'vgz.nl', 'menzis.nl', 'dsw.nl', 'ohra.nl', 'interpolis.nl', 'fbto.nl', 'unive.nl', 'anwb.nl'];
+const HIGH = ['urgent', 'reply'];
+function protectedList() { return Array.isArray(st.profile.protectedSenders) ? st.profile.protectedSenders : PROTECTED_DEFAULT; }
+function isProtected(m) { const d = domainOf(m); return /(^|\.)gemeente/.test(d) || protectedList().some((x) => d === x || d.endsWith('.' + x)); }
 const FREE_MAIL = /^(gmail|googlemail|outlook|hotmail|live|msn|icloud|me|yahoo|ziggo|kpnmail|kpnplanet|xs4all|proton|protonmail)\./;
+function proposeCleanup(m, from) {
+  // Archiving says what you did with the mail, not that Claude sorted it wrong. So no category rule;
+  // only when the mail was old, a clean-up button for old mail in this lane. Never for Urgent or Needs reply.
+  if (HIGH.includes(from) || !CATS[from] || (st.profile.ageRules || []).some((r) => r.cat === from)) return;
+  const age = ageDays(m); if (age < 7) return;
+  const days = [56, 28, 14, 7].find((d) => age > d);
+  const sig = 'age>' + from + ':' + days;
+  if ((st.profile.declinedIdeas || []).some((d) => d.sig === sig)) return;
+  const now = st.msgs.filter((x) => x.id !== m.id && x.t && x.t.cat === from && ageDays(x) > days).length;
+  const opt = { type: 'age', rule: { cat: from, days }, sig, explain: CATS[from] + ' mail older than ' + weeksLabel(days) + ' gets a Clean up button (Read & archive). Nothing happens without your click. ' + now + ' in your list now.' };
+  st.idea = { token: {}, cat: from, from: addrOf(m), options: [opt] };
+  if (location.hash !== '#voice') renderList();
+}
 async function proposeRule(m, from, to, archived) {
   if (st.idea) { st.idea = null; renderList(); }
+  if (archived) return proposeCleanup(m, from);
   if (!st.ai || !st.sample || !addrOf(m)) return;
+  if (isProtected(m) && !HIGH.includes(to)) {
+    st.idea = { state: 'info', token: {}, explain: domainOf(m) + ' is a protected sender (it can send deadlines), so the app never suggests a rule that sorts its mail lower. Change category with Always still works if you are sure.' };
+    const t = st.idea.token; if (location.hash !== '#voice') renderList(); setTimeout(() => { if (st.idea && st.idea.token === t) { st.idea = null; renderList(); } }, 9000); return;
+  }
   const rules = st.profile.senderRules || {}, declined = st.profile.declinedIdeas || [];
   if (rules[addrOf(m)] === to || rules['@' + domainOf(m)] === to || (st.profile.matchRules || []).some((r) => r.cat === to && matchHit(r, m))) return;
   const declinedHere = declined.filter((d) => d.from === addrOf(m)).map((d) => d.explain).slice(-6);
   const token = {};
-  st.idea = { state: 'thinking', token, explain: (archived ? 'You archived mail from ' + addrOf(m) + ' that was in ' + CATS[from] : 'You chose ' + CATS[to] + ' for mail from ' + addrOf(m)) + '. Claude is looking for a rule…' };
+  st.idea = { state: 'thinking', token, explain: 'You chose ' + CATS[to] + ' for mail from ' + addrOf(m) + '. Claude is looking for a rule…' };
   if (location.hash !== '#voice') renderList();
   const settle = (idea) => { if (st.idea && st.idea.token !== token) return; st.idea = idea; if (location.hash !== '#voice') renderList(); };
   try {
     const same = st.msgs.filter((x) => x !== m && domainOf(x) === domainOf(m)).slice(0, 15);
-    const out = await st.sample.json('An inbox assistant sorted an email into "' + CATS[from] + '", but the person ' + (archived ? 'archived it without acting on it ("' + CATS[to] + '": no action needed)' : 'moved it to "' + CATS[to] + '"') + '. ' +
+    const out = await st.sample.json('An inbox assistant sorted an email into "' + CATS[from] + '", but the person moved it to "' + CATS[to] + '". ' +
       'Suggest rules so emails LIKE THIS ONE are sorted like that next time, without catching other kinds of mail. ' + UNTRUSTED +
       '\n\nLook at the other emails from the same organisation below. If the sender also sends other kinds of mail (for example receipts, security alerts, account notices and promotions from the same address), a sender-wide rule is too broad: then use subject words. ' +
       'Rule types: {"type":"match","scope":"sender|domain","words":["1 to 3 short lowercase words or phrases taken literally from THIS subject that mark this kind of mail, not names, dates, numbers or amounts"]}; ' +
       '{"type":"sender"} all mail from this exact address; {"type":"domain","match":"example.com"} all mail from that organisation (never for personal mail domains like gmail.com or outlook.com); ' +
       '{"type":"text","text":"an instruction of at most 15 words"} only when neither words nor sender can capture it. ' +
-      (archived ? '{"type":"age","days":N} when the email is simply old (see its age) and the person probably archived it because it is out of date, not because of what kind of mail it is: then mail in "' + CATS[from] + '" older than N days can be cleaned up; pick N from 7, 14, 28 or 56 days. ' : '') +
       'Only use subject words that separate a different KIND of mail; never words that just vary between emails of the same kind (for example one template wording versus another for the same job alert). ' +
-      'Give 1 to 3 options, best first: a narrow one (match), a broad one (sender or domain) only if it plausibly fits all mail from the sender' + (archived ? ', and an age option when age is the more likely reason' : '') + '. ' +
+      'Give 1 to 3 options, best first: a narrow one (match), a broad one (sender or domain) only if it plausibly fits all mail from the sender' + '' + '. ' +
       (declinedHere.length ? 'The person already turned down these suggestions for this sender, so suggest something different (or nothing): ' + declinedHere.map((x) => '"' + x + '"').join('; ') + '. ' : '') +
       'Reply with only JSON: {"options":[{...}]}.' +
       '\n\nThis email (' + Math.round(ageDays(m)) + ' days old): from ' + (m.from.name || '') + ' <' + addrOf(m) + '>, subject "' + m.subject + '", preview "' + String(m.preview || '').slice(0, 300) + '"' +
@@ -669,7 +693,7 @@ async function proposeRule(m, from, to, archived) {
       { modelTier: 'quick' });
     const subj = String(m.subject || '').toLowerCase(), opts = [];
     const sameSender = st.msgs.filter((x) => addrOf(x) === addrOf(m)), sameDomain = st.msgs.filter((x) => domainOf(x) === domainOf(m));
-    const verb = archived ? ' needs no action (FYI).' : ' goes to ' + CATS[to] + '.';
+    const verb = ' goes to ' + CATS[to] + '.';
     const reach = (n, of, who) => of > 1 ? ' Fits ' + n + ' of ' + of + ' emails from ' + who + ' in your list.' : '';
     for (const o of (out && Array.isArray(out.options) ? out.options : out ? [out] : []).slice(0, 3)) {
       let idea = null;
@@ -687,11 +711,6 @@ async function proposeRule(m, from, to, archived) {
         const d = String(o.match || domainOf(m)).toLowerCase().replace(/^@/, '');
         if (d && !FREE_MAIL.test(d) && domainOf(m).endsWith(d)) idea = { type: 'domain', key: '@' + d, explain: 'All mail from ' + d + verb };
       } else if (o.type === 'text' && o.text && String(o.text).length <= 160) idea = { type: 'text', text: String(o.text), explain: String(o.text) };
-      else if (o.type === 'age' && archived) {
-        const days = [7, 14, 28, 56].reduce((a, b) => Math.abs(b - (+o.days || 28)) < Math.abs(a - (+o.days || 28)) ? b : a);
-        const old = st.msgs.filter((x) => x.t && x.t.cat === from && ageDays(x) > days).length;
-        if (ageDays(m) > days && !(st.profile.ageRules || []).some((r) => r.cat === from)) idea = { type: 'age', rule: { cat: from, days }, explain: CATS[from] + ' mail older than ' + weeksLabel(days) + ' can be read & archived. You still click to do it. ' + old + ' in your list now.' };
-      }
       if (idea && !opts.some((x) => x.explain === idea.explain)) opts.push(idea);
     }
     const fresh = opts.filter((o) => !declined.some((d) => d.sig === ruleSig(o, to)));
@@ -938,6 +957,10 @@ function renderVoice() {
     <section class="card"><h2 style="font-size:18px">Rules Claude follows</h2>
       ${p.rules.map((r, i) => `<div class="vr"><span>${esc(r.text)}</span><button type="button" class="sw" data-rule="${i}" aria-pressed="${!!r.on}" aria-label="Use rule: ${esc(r.text)}"></button><button type="button" class="x" data-del="${i}" aria-label="Delete rule: ${esc(r.text)}">✕</button></div>`).join('')}
       <form id="addRule" style="display:flex;gap:8px;margin-top:6px"><label for="newRule" style="position:absolute;left:-9999px">New rule</label><input type="text" id="newRule" placeholder="Add a rule, e.g. No meetings on Fridays"><button class="btn" type="submit">Add</button></form></section>
+    <section class="card"><h2 style="font-size:18px">Protected senders</h2>
+      <span class="note">Government, banks and insurers can send deadlines. Rule ideas never sort their mail lower than Needs reply. Domains containing "gemeente" always count.</span>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${protectedList().map((d) => `<span class="btn chip" style="cursor:default">${esc(d)}<button type="button" class="x" data-delprot="${esc(d)}" aria-label="Remove ${esc(d)}">✕</button></span>`).join('')}</div>
+      <form id="addProt" style="display:flex;gap:8px;margin-top:6px"><label for="newProt" style="position:absolute;left:-9999px">Protected domain</label><input type="text" id="newProt" placeholder="Add a domain, e.g. mijnpensioenoverzicht.nl"><button class="btn" type="submit">Add</button></form></section>
     <section class="card"><h2 style="font-size:18px">Sender rules</h2>
       <span class="note">Mail that matches these rules always goes to the category you chose, without asking Claude. Rules with subject words win over rules for a whole sender. Add one from the category tag at the top of an email.</span>
       ${(p.declinedIdeas || []).length ? `<div class="vr"><span class="note">${p.declinedIdeas.length} turned-down rule ${p.declinedIdeas.length === 1 ? 'idea is' : 'ideas are'} not suggested again.</span><button type="button" class="btn chip" data-forgetdeclined="1">Forget</button></div>` : ''}
@@ -957,6 +980,7 @@ function renderVoice() {
       <span class="note">Your profile and drafts are stored privately for you in this page's storage. Mail stays in Outlook and Gmail.</span></section></div>`;
   $('#about').addEventListener('input', (e) => { p.about = e.target.value; saveProfile(); });
   $('#sig').addEventListener('input', (e) => { p.signature = e.target.value; saveProfile(); });
+  $('#addProt').addEventListener('submit', (e) => { e.preventDefault(); const d = $('#newProt').value.trim().toLowerCase().replace(/^.*@/, '').replace(/^www\./, ''); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) return; st.profile.protectedSenders = [...new Set(protectedList().concat([d]))]; saveProfile(); renderVoice(); $('#newProt').focus(); });
   $('#addRule').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#newRule').value.trim(); if (!t) return; p.rules.push({ text: t.slice(0, 200), on: true }); saveProfile(); renderVoice(); $('#newRule').focus(); });
 }
 function renderHeader() {
@@ -982,6 +1006,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.id) { st.sel = b.dataset.id; render(); if (window.innerWidth < 900) $('#reader').scrollIntoView({ behavior: 'smooth' }); }
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
+  else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
@@ -1004,8 +1029,8 @@ document.addEventListener('click', (e) => {
   else if (['read', 'archive', 'done'].includes(b.dataset.act)) {
     const before = m.t && m.t.cat;
     tidy([m], b.dataset.act);
-    // archiving mail that Claude wanted moved or answered means: no action needed for mail like this
-    if (b.dataset.act !== 'read' && before && (FOLDERS[before] || before === 'urgent')) proposeRule(m, before, 'fyi', true);
+    // archiving is a processing choice, not a correction: at most an age-based clean-up idea
+    if (b.dataset.act !== 'read' && before) proposeRule(m, before, before, true);
   }
   else if (b.dataset.act === 'unread') markUnread(m);
   else if (b.dataset.act === 'save') doSave(m);
