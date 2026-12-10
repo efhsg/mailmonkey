@@ -28,10 +28,10 @@ It runs as a [Claude artifact](https://claude.ai): a single HTML page that uses 
 | [`outlook-connector/`](outlook-connector/) | A small local MCP server (Python) that gives Claude access to Outlook.com through Microsoft Graph. See [SETUP.md](outlook-connector/SETUP.md). |
 | [`.ai/features/`](.ai/features/) | Build specs in PromptManager's PRD format, one folder per feature (Dutch). Validate with PromptManager's `validate-spec`. |
 | [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md), [`.claude/`](.claude/) | Instructions for AI agents: hard rules, testing, publishing, commit format. `CLAUDE.md` is the single source; `AGENTS.md` points Codex and Antigravity to it. |
-| [`inbox-app/FEATURES.md`](inbox-app/FEATURES.md) | Feature backlog, to review point by point (Dutch). |
-| [`inbox-app/SPEC-leren.md`](inbox-app/SPEC-leren.md) | Spec for learning from behaviour: a decision log, corrections as examples, a weekly rule round, a test set (Dutch). |
-| [`inbox-app/ROL-email-expert.md`](inbox-app/ROL-email-expert.md) | Reviewer role: an email-management expert, for design reviews with Claude (Dutch). |
-| [`inbox-app/REVIEW-SPEC-leren.md`](inbox-app/REVIEW-SPEC-leren.md) | That expert's review of the learning spec (Dutch). |
+| [`.ai/design/FEATURES.md`](.ai/design/FEATURES.md) | Feature backlog, to review point by point (Dutch). |
+| [`.ai/design/SPEC-leren.md`](.ai/design/SPEC-leren.md) | Spec for learning from behaviour: a decision log, corrections as examples, a weekly rule round, a test set (Dutch). |
+| [`.ai/design/ROL-email-expert.md`](.ai/design/ROL-email-expert.md) | Reviewer role: an email-management expert, for design reviews with Claude (Dutch). |
+| [`.ai/design/REVIEW-SPEC-leren.md`](.ai/design/REVIEW-SPEC-leren.md) | That expert's review of the learning spec (Dutch). |
 
 ## Running it
 
@@ -59,4 +59,4 @@ Outlook write actions are sent as one batched call (`update_messages`, using Gra
 
 ## Status
 
-A personal project, used daily and still evolving. The learning loop in [SPEC-leren.md](inbox-app/SPEC-leren.md) has been reviewed and split into build specs under [`.ai/features/`](.ai/features/), but is not built yet. The docs under `inbox-app/` are written in Dutch; the app's UI is in English.
+A personal project, used daily and still evolving. The learning loop in [SPEC-leren.md](.ai/design/SPEC-leren.md) has been reviewed and split into build specs under [`.ai/features/`](.ai/features/), but is not built yet. The docs under `inbox-app/` are written in Dutch; the app's UI is in English.

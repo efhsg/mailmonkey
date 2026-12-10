@@ -13,7 +13,7 @@
 
 De huidige regelvoorstellen verschijnen na één correctie. Dat onderbreekt vaak, en één beslissing is een zwakke basis. De review wees erop dat een drempel van 80% te laag is voor regels die mail uit belangrijke lanes halen, omdat juist de uitzonderingen vaak de dure mails zijn. Deze ronde bundelt voorstellen, rekent het bewijs zelf na en gebruikt strengere drempels voor alles wat mail lager zet.
 
-Bron: `inbox-app/SPEC-leren.md` §1.3 en `inbox-app/REVIEW-SPEC-leren.md`.
+Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 ---
 

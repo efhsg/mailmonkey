@@ -2,7 +2,7 @@
 
 **Rol:** materiedeskundige e-mailbeheer (zie `ROL-email-expert.md`)
 **Datum:** 10 december 2026
-**Beoordeeld:** `SPEC-leren.md` (concept van 10 december 2026). Ter context gelezen: `FEATURES.md` en `index.html` (alleen de sorteerprompt en de regelvoorstellen, niet de hele code).
+**Beoordeeld:** `SPEC-leren.md` (concept van 10 december 2026). Ter context gelezen: `FEATURES.md` en `inbox-app/index.html` (alleen de sorteerprompt en de regelvoorstellen, niet de hele code).
 **Niet beoordeeld:** code en techniek. Waar ik toch een technisch risico zie, staat dat er kort bij.
 
 ---

@@ -13,7 +13,7 @@
 
 Een regel dekt alleen een afzender of een patroon. Veel correcties zijn eenmalig of te divers voor een regel, maar zeggen wel iets over de smaak van de eigenaar. Door ze als voorbeelden mee te geven, leert de sortering zonder dat de eigenaar iets hoeft te doen. De review legde vast dat alleen echte categorie-correcties hiervoor geschikt zijn, en dat gemiste mail in Urgent of Needs reply duurder is dan overbodige.
 
-Bron: `inbox-app/SPEC-leren.md` §1.2 en `inbox-app/REVIEW-SPEC-leren.md`.
+Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 ---
 

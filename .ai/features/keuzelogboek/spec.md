@@ -11,9 +11,9 @@
 
 **Kernbericht (één zin):** De app legt elke beslissing van de eigenaar vast en toont per categorie hoe goed Claude sorteert, zodat de verdere leerstappen een betrouwbare basis hebben.
 
-Nu leert de app alleen als de eigenaar een regelvoorstel accepteert; alle andere keuzes gaan verloren. De review van `inbox-app/SPEC-leren.md` liet zien dat niet elke keuze hetzelfde betekent. Een **categorie-correctie** (Change category, of verplaatsen naar een andere map dan voorgesteld) zegt dat de indeling fout was. Een **verwerkingskeuze** (archiveren of lezen in de lane) zegt alleen wat de eigenaar met de mail deed. Dit logboek maakt dat onderscheid vanaf het begin. Het is de basis voor de specs correctie-voorbeelden, regelronde, frictiemetingen en testset.
+Nu leert de app alleen als de eigenaar een regelvoorstel accepteert; alle andere keuzes gaan verloren. De review van `.ai/design/SPEC-leren.md` liet zien dat niet elke keuze hetzelfde betekent. Een **categorie-correctie** (Change category, of verplaatsen naar een andere map dan voorgesteld) zegt dat de indeling fout was. Een **verwerkingskeuze** (archiveren of lezen in de lane) zegt alleen wat de eigenaar met de mail deed. Dit logboek maakt dat onderscheid vanaf het begin. Het is de basis voor de specs correctie-voorbeelden, regelronde, frictiemetingen en testset.
 
-Bron: `inbox-app/SPEC-leren.md` §1.1 en de review `inbox-app/REVIEW-SPEC-leren.md`.
+Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-leren.md`.
 
 ---
 

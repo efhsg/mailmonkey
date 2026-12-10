@@ -13,7 +13,7 @@
 
 Wijzigingen aan de sorteeropdracht of aan de voorbeelden kunnen de ene categorie verbeteren en de andere verslechteren, zonder dat iemand het merkt. De testset maakt dat meetbaar met hetzelfde model en abonnement als de app zelf. De review voegde een kleine mag-nooit-missen-set toe die de eigenaar zelf aanwijst, omdat Urgent te weinig voorbeelden heeft om op percentages te sturen.
 
-Bron: `inbox-app/SPEC-leren.md` §2.2 en `inbox-app/REVIEW-SPEC-leren.md`.
+Bron: `.ai/design/SPEC-leren.md` §2.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 ---
 

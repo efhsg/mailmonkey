@@ -47,9 +47,8 @@ PromptManager action `validate-spec`, one repository-relative target per call:
 | Outlook connector | `outlook-connector/` (`SETUP.md`, `outlook_mcp.py`, `requirements.txt`) |
 | Feature specs | `.ai/features/<name>/spec.md` |
 | PRD linter config | `.ai/config/prd-linter.yaml` |
-| Design and review (Dutch) | `inbox-app/SPEC-leren.md`, `inbox-app/REVIEW-SPEC-leren.md` |
-| Reviewer role | `inbox-app/ROL-email-expert.md` (PromptManager role `email-expert`) |
-| Backlog (Dutch) | `inbox-app/FEATURES.md` |
+| Design documents (Dutch) | `.ai/design/`: `SPEC-leren.md` (learning loop), `REVIEW-SPEC-leren.md`, `FEATURES.md` (backlog) |
+| Reviewer role | `.ai/design/ROL-email-expert.md` (PromptManager role `email-expert`) |
 
 ## Key Domain Concepts
 

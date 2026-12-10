@@ -13,7 +13,7 @@
 
 Verbeteren gebeurt nu op klachten van de eigenaar. Dat werkt, maar mist wat niet opvalt: knoppen die nooit gebruikt worden, acties die vaak mislukken, en vooral mail die te laat gezien wordt. De review noemde late vangsten de belangrijkste meting, en waarschuwde dat snelheid alleen niets zegt: sneller kan ook meer bulk uit vermoeidheid betekenen. De metingen bevatten alleen getallen, zodat ze veilig te delen zijn met een ontwikkelsessie.
 
-Bron: `inbox-app/SPEC-leren.md` §2.1 en `inbox-app/REVIEW-SPEC-leren.md`.
+Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 ---
 
@@ -59,7 +59,7 @@ Bron: `inbox-app/SPEC-leren.md` §2.1 en `inbox-app/REVIEW-SPEC-leren.md`.
 2. De app telt bij elke actie mee en bewaart per kalenderweek één totaal.
 3. De eigenaar opent Your voice → Metingen.
 4. De app toont de laatste 4 weken, met late vangsten bovenaan.
-5. Een ontwikkelsessie leest dezelfde weektotalen en stelt een verbetering voor in `inbox-app/FEATURES.md`.
+5. Een ontwikkelsessie leest dezelfde weektotalen en stelt een verbetering voor in `.ai/design/FEATURES.md`.
 
 ---
 

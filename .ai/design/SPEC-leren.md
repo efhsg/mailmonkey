@@ -2,7 +2,7 @@
 
 **Status:** concept, versie 2: de punten met hoge prioriteit uit de review zijn verwerkt (zie "Wijzigingen na review" onderaan). Nog niets gebouwd.
 **Datum:** 10 december 2026
-**Hoort bij:** `index.html` (de app), `FEATURES.md` (backlog), `REVIEW-SPEC-leren.md` (review door de e-mailexpert)
+**Hoort bij:** `inbox-app/index.html` (de app), `FEATURES.md` (backlog), `REVIEW-SPEC-leren.md` (review door de e-mailexpert)
 
 > **Bouwspecs.** Fase 1 en 2 zijn uitgewerkt als PRD-specs voor PromptManager onder `.ai/features/`:
 > - keuzelogboek (§1.1);
