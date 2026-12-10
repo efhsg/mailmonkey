@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Outlook sign-in (never commit tokens)
+token_cache.json
+*.token.json
+.env
+
+# Local test pages
+.test/
