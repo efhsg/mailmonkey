@@ -74,7 +74,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 | Kandidaat mist één mag-nooit-missen-mail | De vergelijking faalt op de publicatieregel en toont die mail bovenaan. |
 | Minder dan 200 mails in de meetset | De app meldt dat de set te klein is en toont de resultaten als indicatie. |
 | Claude-limiet bereikt tijdens de vergelijking | De vergelijking stopt, toont tot waar hij kwam, en levert geen oordeel over de publicatieregel. |
-| Eigenaar wist alles | Meetset en mag-nooit-missen-set zijn leeg. |
+| Eigenaar wist het keuzelogboek | Meetset en mag-nooit-missen-set zijn ook leeg. |
 | Mail in de meetset is in de mailbox verwijderd | Blijft in de meetset; de vergelijking gebruikt de bewaarde gegevens. |
 | Eigenaar haalt een mail uit de mag-nooit-missen-set | Telt niet meer mee bij de volgende vergelijking. |
 
@@ -95,8 +95,8 @@ Bron: `.ai/design/SPEC-leren.md` §2.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 ## 7. Impact op bestaande flows en data **[verplicht]**
 
 - **Raakt:** Your voice, de mailweergave (knop Must never miss), het publiceren van nieuwe versies.
-- **Blokkeert:** keuzelogboek moet eerst af zijn; minimaal 200 mails voor een betrouwbare vergelijking. Het keuzelogboek legt alleen categorie-correcties vast; bevestigingen (treffers) moet deze spec zelf laten vastleggen.
-- **Blokkeert-door:** elke latere wijziging aan de sorteeropdracht of correctie-voorbeelden gaat langs deze vergelijking.
+- **Blokkeert:** keuzelogboek en bevestigingen moeten eerst af zijn; minimaal 200 mails voor een betrouwbare vergelijking.
+- **Blokkeert-door:** elke latere wijziging aan de sorteeropdracht of correctie-voorbeelden gaat langs deze vergelijking; voorbeelden die mail lager of opzij zetten wachten hierop.
 - **Effect op bestaande data:** nieuwe gegevens in de privé-opslag (inclusief previews, zie OP-sorteerkwaliteit-A); bestaande data verandert niet.
 - **Effect op bestaande gebruikers:** extra Claude-gebruik alleen bij een vergelijking (ongeveer 20 aanroepen per variant bij 500 mails).
 

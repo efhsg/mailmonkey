@@ -5,7 +5,7 @@
 **Hoort bij:** `inbox-app/index.html` (de app), `FEATURES.md` (backlog), `REVIEW-SPEC-leren.md` (review door de e-mailexpert)
 
 > **Bouwspecs.** Fase 1 en 2 zijn uitgewerkt als PRD-specs voor PromptManager onder `.ai/features/`:
-> - keuzelogboek (§1.1);
+> - keuzelogboek en bevestigingen (§1.1);
 > - correctie-voorbeelden (§1.2);
 > - regelronde (§1.3);
 > - frictiemetingen (§2.1);

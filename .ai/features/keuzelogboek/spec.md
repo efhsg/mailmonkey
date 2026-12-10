@@ -9,7 +9,7 @@
 
 ## 1. Doel en context **[verplicht]**
 
-**Kernbericht (één zin):** De app legt elke categorie-correctie van de eigenaar vast en toont welke mail hij deze week zelf hoger moest zetten, zodat hij ziet welke lane hij nog niet ongezien kan laten.
+**Kernbericht (één zin):** De app legt elke categorie-correctie van de eigenaar vast en toont welke mail de eigenaar deze week zelf hoger moest zetten, zodat zichtbaar wordt welke lane nog niet ongezien kan blijven.
 
 Een gemiste mail die actie nodig had, kost meer dan een overbodige in Urgent of Needs reply. Nu ziet de eigenaar niet waar dat gebeurt: een correctie leidt hooguit tot een regelvoorstel en gaat daarna verloren. Dit logboek bewaart alleen **categorie-correcties**: Change category, of verplaatsen naar een andere map dan de lane waarin de mail stond. Een **verwerkingskeuze** (archiveren, lezen) zegt niet dat de indeling fout was en wordt niet vastgelegd; zo telt archiveren nooit als fout.
 
@@ -33,20 +33,21 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 ### In scope
 
 - Eén gebeurtenis per categorie-correctie van één mail: Change category (met of zonder Always), of Move naar een andere map dan de lane waarin de mail stond.
-- Per gebeurtenis: tijd, account, afzender, domein, onderwerp (maximaal 120 tekens), leeftijd van de mail, de lane waarin de mail stond, wie die lane koos (Claude of een regel van de eigenaar), de nieuwe lane, en of de mail hoger werd gezet.
+- Per gebeurtenis: tijd, verwijzing naar de mail, afzender, onderwerp (maximaal 120 tekens), leeftijd van de mail, de lane waarin de mail stond, de nieuwe lane, en of de mail hoger werd gezet.
 - Hoger zetten: de nieuwe lane is Urgent, Needs reply of Receipt en staat hoger dan de oude, in de volgorde Urgent, Needs reply, Receipt, de rest.
 - Per mail telt alleen de laatste correctie.
 - Undo van een Move maakt de bijbehorende correctie ongeldig.
 - In Your voice: de late vangsten van de afgelopen 7 dagen, met per mail afzender, onderwerp, van welke lane naar welke, en hoe oud de mail was.
+- Daaronder het aantal late vangsten per week over de laatste 4 weken.
 - Het logboek in één klik wissen, met bevestiging.
 - Bewaartermijn 180 dagen.
 
 ### Niet in scope
 
-- Verwerkingskeuzes en bevestigingen (archiveren, lezen, de voorgestelde map kiezen, versturen) — ze zeggen niet zeker iets over de indeling; frictiemetingen en sorteerkwaliteit leggen ze vast zodra die gebouwd worden.
+- Verwerkingskeuzes en bevestigingen (archiveren, lezen, de voorgestelde map kiezen, versturen) — ze zeggen niet zeker iets over de indeling; de spec bevestigingen breidt het logboek daarmee uit.
 - Bulkacties, ook Move all naar een andere map — vaak opruimen of vermoeidheid, geen afgewogen correctie per mail.
 - Treffer-score per categorie en gewichten — een score uit alleen de mail waar de eigenaar iets mee deed, geeft schijnzekerheid over de stille lanes; hoort bij sorteerkwaliteit.
-- Exporteren — nog geen gebruiker voor; komt met frictiemetingen.
+- Exporteren — nog geen gebruiker voor.
 - Een apart scherm om het hele logboek te bekijken — de lijst met late vangsten is wat de eigenaar nu nodig heeft.
 - Mailtekst of preview in het logboek — het logboek bewaart wat er gebeurde, niet wat er in de mail stond.
 - Correcties van buiten de app (telefoon, webmail van Outlook.com of Gmail) — de app ziet die niet.
@@ -68,12 +69,12 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 
 | Situatie | Functioneel gewenst gedrag |
 |----------|----------------------------|
-| Eigenaar zet dezelfde mail twee keer om | Alleen de laatste correctie telt; zet hij hem terug in de oorspronkelijke lane, dan telt er geen correctie meer. |
+| Eigenaar zet dezelfde mail twee keer om | Alleen de laatste correctie telt; zet de eigenaar de mail terug in de oorspronkelijke lane, dan telt er geen correctie meer. |
 | Eigenaar klikt Undo na een Move naar een andere map | De correctie telt niet meer mee en verdwijnt uit de late vangsten. |
 | Move naar een andere map mislukt in de mailbox | Er wordt geen correctie geregistreerd. |
 | Change category met Always zet ook andere mail van die afzender om | Alleen de aangeklikte mail levert een correctie op; de rest is het gevolg van de nieuwe regel. |
 | Mail zonder indeling (Claude kon hem niet sorteren) | Er wordt geen correctie geregistreerd; er was geen voorstel om te corrigeren. |
-| Mail stond in een lane door een regel van de eigenaar | De correctie wordt geregistreerd met "regel" als bron, zodat zichtbaar is dat de regel misging en niet Claude. |
+| Minder dan 4 weken gebruik | De telling per week toont alleen de weken die er zijn. |
 | Geen late vangsten deze week | Your voice zegt dat er deze week geen mail hoger gezet is, zonder dit als bewijs van goed sorteren te brengen. |
 | Opslaan in de privé-opslag mislukt | De mailactie gaat gewoon door; de app meldt eenmalig dat het logboek niet bijgewerkt kon worden. |
 | Gebeurtenis ouder dan 180 dagen | Valt bij het openen van de app weg. |
@@ -83,13 +84,13 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 
 ## 6. Acceptatiecriteria **[verplicht]**
 
-- AC-keuzelog1 — Change category naar een andere lane registreert precies één correctie met oude lane, nieuwe lane, bron van de oude lane en leeftijd.
+- AC-keuzelog1 — Change category naar een andere lane registreert precies één correctie met oude lane, nieuwe lane en leeftijd.
 - AC-keuzelog2 — Move naar een andere map dan de lane registreert een correctie zodra de verplaatsing gelukt is, en registreert niets als die mislukt.
 - AC-keuzelog3 — Na archiveren, lezen, de voorgestelde map kiezen, versturen of een bulkactie bevat het logboek geen nieuwe gebeurtenis.
 - AC-keuzelog4 — Een gebeurtenis bevat geen mailtekst of preview, en het onderwerp bevat maximaal 120 tekens.
 - AC-keuzelog5 — Een tweede correctie van dezelfde mail vervangt de eerste; terug naar de oorspronkelijke lane levert geen correctie op.
 - AC-keuzelog6 — Undo na een Move levert een logboek waarin die correctie niet meer meetelt.
-- AC-keuzelog7 — Your voice toont de late vangsten van de afgelopen 7 dagen met afzender, onderwerp, oude en nieuwe lane, en leeftijd.
+- AC-keuzelog7 — Your voice toont de late vangsten van de afgelopen 7 dagen met afzender, onderwerp, oude en nieuwe lane, en leeftijd, en daaronder het aantal per week over de laatste 4 weken.
 - AC-keuzelog8 — Een correctie naar een lagere of gelijkwaardige lane levert geen late vangst op.
 - AC-keuzelog9 — Wissen met bevestiging levert een leeg logboek en een lege lijst met late vangsten, ook na herladen.
 - AC-keuzelog10 — Een mislukte opslag blokkeert de mailactie niet en meldt het probleem eenmalig.
@@ -101,7 +102,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 
 - **Raakt:** Change category, Move per mail, Undo van een Move, Your voice. Archiveren, lezen, versturen en bulkacties veranderen niet.
 - **Blokkeert:** n.v.t. — bouwt alleen voort op wat al bestaat.
-- **Blokkeert-door:** correctie-voorbeelden gebruikt deze correcties. Regelronde, frictiemetingen en sorteerkwaliteit hebben daarnaast verwerkingskeuzes en bevestigingen nodig; die leggen zij zelf vast.
+- **Blokkeert-door:** correctie-voorbeelden en sorteerkwaliteit gebruiken deze correcties, frictiemetingen de late vangsten per week. De spec bevestigingen breidt het logboek uit voor regelronde en sorteerkwaliteit.
 - **Effect op bestaande data:** geen; regels, sorteringen en concepten blijven ongewijzigd. Het logboek begint leeg.
 - **Effect op bestaande gebruikers:** de eigenaar ziet een nieuw blok in Your voice; de mailflow verandert niet.
 

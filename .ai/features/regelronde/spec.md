@@ -31,7 +31,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 ### In scope
 
-- Start bij het openen van de app als de vorige ronde 7 dagen of langer geleden is en er minstens 30 nieuwe gebeurtenissen zijn.
+- Start bij het openen van de app als de vorige ronde 7 dagen of langer geleden is en er minstens 30 nieuwe gebeurtenissen in het keuzelogboek zijn (correcties, bevestigingen en verwerkingskeuzes).
 - De app telt zelf per afzender, per domein en per afzender plus onderwerpwoord welke uitkomst volgde, en bij welke leeftijd.
 - Drempels per richting:
   - mail hoger zetten: minstens 4 keer, minstens 80% gelijk;
@@ -89,7 +89,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 ## 7. Impact op bestaande flows en data **[verplicht]**
 
 - **Raakt:** de bestaande regelvoorstellen per klik, de regels onder Your voice, de lijst afgewezen voorstellen.
-- **Blokkeert:** keuzelogboek moet eerst af zijn. Dat logboek legt alleen categorie-correcties vast; de bevestigingen en verwerkingskeuzes voor de uitzonderingen en opruimregels moet deze spec zelf laten vastleggen.
+- **Blokkeert:** keuzelogboek en bevestigingen moeten eerst af zijn.
 - **Blokkeert-door:** n.v.t.
 - **Effect op bestaande data:** bestaande regels en afgewezen voorstellen blijven gelden; de ronde voegt alleen toe na goedkeuring.
 - **Effect op bestaande gebruikers:** minder losse kaartjes (zie OP-regelronde-A), één weekoverzicht.

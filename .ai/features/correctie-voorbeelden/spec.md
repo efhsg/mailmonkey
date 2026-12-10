@@ -13,6 +13,8 @@
 
 Een regel dekt alleen een afzender of een patroon. Veel correcties zijn eenmalig of te divers voor een regel, maar zeggen wel iets over de smaak van de eigenaar. Door ze als voorbeelden mee te geven, leert de sortering zonder dat de eigenaar iets hoeft te doen. De review legde vast dat alleen echte categorie-correcties hiervoor geschikt zijn, en dat gemiste mail in Urgent of Needs reply duurder is dan overbodige.
 
+De eerste versie geeft alleen voorbeelden mee die mail hoger zetten. Die richting kost hooguit een overbodige mail in Urgent, Needs reply of Receipt. Voorbeelden in andere richtingen kunnen Claude ook een mail met termijn lager laten indelen; die komen pas als sorteerkwaliteit dat vooraf kan laten zien.
+
 Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 ---
@@ -33,6 +35,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 - Per sorteerbatch maximaal 25 voorbeelden uit het keuzelogboek.
 - Alleen categorie-correcties die niet ongedaan zijn gemaakt, met een bestaande categorie als doel.
+- Zolang sorteerkwaliteit niet gebouwd is: alleen correcties die de mail hoger zetten (zoals het keuzelogboek dat bepaalt).
 - Correcties op mail ouder dan 14 dagen alleen als ze de mail hoger zetten.
 - Per afzender en doelcategorie maximaal 2 voorbeelden; voorrang voor afzenders die in de huidige batch zitten, daarna de meest recente.
 - Geen voorbeelden die al door een regel worden gedekt.
@@ -43,6 +46,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 - Verwerkingskeuzes (archiveren, lezen) als voorbeeld — "gearchiveerd" is geen categorie en zegt niets zeker over de indeling.
 - Een correctie die een beschermde afzender lager zet — harde grens G6.
+- Voorbeelden die mail lager of opzij zetten, zolang sorteerkwaliteit niet gebouwd is — zonder vergelijking vooraf is niet te zien of ze een mail met termijn lager laten indelen.
 - Oude sorteringen opnieuw laten doen — de voorbeelden gelden alleen voor nieuwe mail, zodat de lijst niet onverwacht verschuift.
 - Voorbeelden met preview of mailtekst — het keuzelogboek bewaart die niet.
 
@@ -79,14 +83,14 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 - AC-voorbeelden4 — De selectie weigert elke correctie die een beschermde afzender lager zet.
 - AC-voorbeelden5 — De selectie bevat per afzender en doelcategorie maximaal 2 voorbeelden.
 - AC-voorbeelden6 — Bij 0 correcties produceert de app dezelfde sorteeropdracht als nu, plus de zin over twijfel.
-- AC-voorbeelden7 — Na invoeren toont de treffer-score uit het keuzelogboek na een week gebruik geen daling, en de vergelijking uit sorteerkwaliteit (zodra die er is) passeert de publicatieregel.
+- AC-voorbeelden7 — Zolang sorteerkwaliteit niet gebouwd is, weigert de selectie elke correctie die de mail niet hoger zet.
 
 ---
 
 ## 7. Impact op bestaande flows en data **[verplicht]**
 
 - **Raakt:** het sorteren bij Sort now; de lengte van elke sorteeropdracht (ongeveer 1.000 tokens extra per batch).
-- **Blokkeert:** keuzelogboek moet eerst af zijn.
+- **Blokkeert:** keuzelogboek moet eerst af zijn. Voorbeelden die mail lager of opzij zetten wachten op sorteerkwaliteit.
 - **Blokkeert-door:** n.v.t. — geen andere feature wacht hierop.
 - **Effect op bestaande data:** geen; bestaande sorteringen blijven staan.
 - **Effect op bestaande gebruikers:** nieuwe mail wordt anders ingedeeld, in de richting van eerdere correcties; de eigenaar hoeft niets te doen.
