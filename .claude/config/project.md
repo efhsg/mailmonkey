@@ -10,11 +10,13 @@ Single source of truth for project-specific operations.
 | Runtime | Claude artifact runtime (claude.ai), used in the Claude desktop app |
 | Capabilities | `sample` (Claude), `mcp` (servers `Gmail`, `host:outlook`), `db` + `user` (private storage), `desktop` |
 | Outlook connector | Python 3, `outlook-connector/outlook_mcp.py` (MCP SDK, MSAL, httpx) |
-| Test Framework | Browser mock harness in `test/` (`mock-testing.md`) |
+| Test Framework | Browser mock harness in `test/`; the core suite also runs headless in Docker (`mock-testing.md`) |
 | PromptManager | Project "Mailmonkey" (label MAM), stack Static, root `/projects/mam/mailmonkey` |
 
-**Host-native**: nothing runs in a container. The Outlook connector runs from its own venv in
-`~/.local/share/outlook-connector`, started by the Claude desktop app as MCP server `outlook`.
+**Host-native**: the app and the Outlook connector never run in a container. The connector runs
+from its own venv in `~/.local/share/outlook-connector`, started by the Claude desktop app as MCP
+server `outlook`. Only the headless core suite and a Loop's acceptance environment run in
+containers (`compose.yaml`), with invented mail.
 
 **Git & GitHub**: public repository `efhsg/mailmonkey`, branch `main`.
 
@@ -25,24 +27,28 @@ fits here and hand over with the branch or commit that is ready.
 
 | Place | Has | Suits |
 |-------|-----|-------|
-| PromptManager run (AI Chat, container `pma_yii`, `/projects/mam/mailmonkey`) | Git with push, Python, Node, and PromptManager's built-in commands such as `/validate-spec`. No browser tools, no artifacts tools, no mail connectors; the general `promptmanager` MCP server fails to start in AI Chat runs of every project (a PromptManager issue, seen 2026-12-10). | Specs, building, review, finalize, commit-push |
+| PromptManager run (AI Chat, container `pma_yii`, `/projects/mam/mailmonkey`) | Git with push, Python, Node, the Docker Engine for agents (headless core suite), and PromptManager's built-in commands such as `/validate-spec`. No browser tools, no artifacts tools, no mail connectors; the general `promptmanager` MCP server fails to start in AI Chat runs of every project (a PromptManager issue, seen 2026-12-10). | Specs, building, the core suite, review, finalize, commit-push |
 | Claude desktop app, Code tab on the host (`/opt/dev/mam/mailmonkey`) | Built-in browser, artifacts tools, Gmail and Outlook connectors | `/mock-test`, `/publish`, checks against the real mailbox |
 
 ## Commands
 
-### Syntax check (app)
-
-Extract the `<script>` of `inbox-app/index.html` to a temp file, then:
+### Syntax check (app and connector)
 
 ```bash
-node --check /path/to/extracted.js
+sh scripts/check.sh
 ```
 
-### Syntax check (connector)
+### Core suite without a browser window
 
 ```bash
-python3 -m py_compile outlook-connector/outlook_mcp.py
+docker compose run --build --rm core
 ```
+
+### Loop
+
+A PromptManager Loop runs the checks, the release and the protected paths in `.ai/loop.json`;
+its worktree hooks are in `.promptmanager/`. The release (`scripts/release.sh`) merges into
+`main` and pushes; publishing stays `/publish`.
 
 ### Validate a spec
 
@@ -55,6 +61,7 @@ python3 -m py_compile outlook-connector/outlook_mcp.py
 | App | `inbox-app/index.html` |
 | Outlook connector | `outlook-connector/` |
 | Mock test harness | `test/` |
+| Loop contract and hooks | `.ai/loop.json`, `.promptmanager/`, `scripts/` |
 | Feature specs | `.ai/features/<name>/spec.md` |
 | Spec template (PRD contract) | `.claude/templates/spec-prd.md` |
 | PRD linter config | `.ai/config/prd-linter.yaml` |

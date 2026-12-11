@@ -1,5 +1,6 @@
-# Container stack for the core suite. The app as the owner runs it and the Outlook connector
-# stay outside (.claude/config/project.md).
+# Container stack for the core suite and the acceptance environment of a PromptManager Loop.
+# Only invented mail and the mocked runtime live here; the app as the owner runs it and the
+# Outlook connector stay outside (.claude/config/project.md).
 services:
   # The core suite without a browser window: `docker compose run --build --rm core`.
   core:
@@ -8,3 +9,19 @@ services:
       context: .
       dockerfile: test/Dockerfile
     image: ${COMPOSE_PROJECT_NAME:-mailmonkey}-test
+
+  # The mocked app for the owner's browser (.promptmanager/acceptance-start.sh).
+  acceptance:
+    build:
+      context: .
+      dockerfile: test/Dockerfile
+    image: ${COMPOSE_PROJECT_NAME:-mailmonkey}-test
+    command: ["python3", "-I", "test/serve.py", "8765", "0.0.0.0"]
+    ports:
+      # PromptManager reads the web port of a worktree from the key AIMM_WEB_PORT.
+      - "127.0.0.1:${AIMM_WEB_PORT:-8780}:8765"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/core.js')"]
+      interval: 2s
+      timeout: 5s
+      retries: 15

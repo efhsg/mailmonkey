@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Serve inbox-app/index.html with a mocked window.claude for browser tests.
 
-Usage: python3 -I test/serve.py [port]   (default port 8765, localhost only)
+Usage: python3 -I test/serve.py [port] [host]   (default port 8765, host 127.0.0.1;
+       the acceptance container passes 0.0.0.0 so its published port reaches the page)
 
 GET /             -> inbox-app/index.html with fixtures.js, mock-claude.js and core.js injected
 GET /?core        -> the same, and the core checks run on load
@@ -49,6 +50,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"
+    server = http.server.ThreadingHTTPServer((host, port), Handler)
     print(f"Mock test server on http://localhost:{port}/", flush=True)
     server.serve_forever()

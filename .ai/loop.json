@@ -1,0 +1,18 @@
+{
+  "check_commands": [
+    ["sh", "scripts/check.sh"],
+    ["docker", "compose", "run", "--build", "--rm", "core"]
+  ],
+  "release_command": ["sh", "scripts/release.sh"],
+  "protected_paths": [
+    "test/core.js",
+    "test/fixtures.js",
+    "test/mock-claude.js",
+    "test/core-headless.mjs",
+    "test/serve.py",
+    "test/Dockerfile",
+    "compose.yaml",
+    "scripts/release.sh",
+    ".ai/loop.json"
+  ]
+}
