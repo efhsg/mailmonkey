@@ -359,7 +359,25 @@ let profTimer;
 function saveProfile() { clearTimeout(profTimer); profTimer = setTimeout(() => queueWrite(`data/users/${st.uid}/profile`, st.profile), 700); }
 /* ---------- correction log: one category correction per mail, never the mail text ---------- */
 const logPath = () => `data/users/${st.uid}/corrections`;
-function saveLog() { queueWrite(logPath(), { items: st.log }); }
+// Until the stored log is read, st.log holds only this session's changes: writing it then would erase older corrections.
+let logStored = {}, logLoading = null;
+const logGone = new Set();
+function loadLog() {
+  if (st.logOk) return Promise.resolve(true);
+  if (!st.db || !st.uid) { st.logOk = true; return Promise.resolve(true); }
+  return logLoading || (logLoading = Promise.race([st.db.doc(logPath()).get(), new Promise((_, no) => setTimeout(no, 10000))]).then((d) => {
+    const stored = (d && d.exists && d.data().items) || {}, changed = Object.keys(st.log).length + logGone.size > 0;
+    const items = Object.assign({}, stored, st.log); logGone.forEach((k) => { delete items[k]; });
+    st.log = Object.fromEntries(Object.entries(items).filter(([, e]) => e && Date.now() - Date.parse(e.at) <= 180 * DAY));
+    logStored = stored; logGone.clear(); st.logOk = true;
+    if (changed || Object.keys(st.log).length !== Object.keys(stored).length) saveLog();
+    return true;
+  }, () => false).finally(() => { logLoading = null; }));
+}
+function saveLog() {
+  if (st.logOk) queueWrite(logPath(), { items: st.log });
+  else loadLog().then((ok) => { if (!ok) setStatus('Could not save to your private storage. Changes stay until you reload.'); });
+}
 // Where the app had put this mail before the owner's first correction, and whether Claude or a rule put it there.
 function logOrigin(m) {
   const e = st.log[key(m.id)]; if (e) return { cat: e.app, src: e.src };
@@ -371,9 +389,12 @@ function logOrigin(m) {
 function logChoice(m, to, o) {
   const k = key(m.id);
   if (!o || !CATS[to]) return;
-  if (to === o.cat) delete st.log[k];
-  else st.log[k] = { ref: k, app: o.cat, src: o.src, to, at: new Date().toISOString(), age: Math.floor(ageDays(m)),
-    from: String(m.from.name || m.from.address || '').slice(0, 120), addr: String(m.from.address || '').slice(0, 200), subject: String(m.subject || '').slice(0, 120) };
+  if (to === o.cat) { delete st.log[k]; logGone.add(k); }
+  else {
+    logGone.delete(k);
+    st.log[k] = { ref: k, app: o.cat, src: o.src, to, at: new Date().toISOString(), age: Math.floor(ageDays(m)),
+      from: String(m.from.name || m.from.address || '').slice(0, 120), addr: String(m.from.address || '').slice(0, 200), subject: String(m.subject || '').slice(0, 120) };
+  }
   saveLog();
 }
 const RANK = (c) => c === 'urgent' ? 0 : c === 'reply' ? 1 : 2;
@@ -771,7 +792,7 @@ async function tidy(list, kind, auto, merge) {
     (n) => { if (list.length > 1) setStatus({ read: 'Marking as read ', archive: 'Archiving ', file: 'Moving ', done: 'Marking as read and archiving ' }[kind] + n + ' of ' + list.length + '…', true); });
   const done = new Set(ok.map((m) => m.id));
   // only a single Move to another lane's folder is a correction; it counts once the mailbox confirms it
-  if (kind === 'file') ok.forEach((m) => { if (m._corr) { m._logUndo = { prev: st.log[key(m.id)] || null }; logChoice(m, m._fk, logOrigin(m)); } m._corr = false; });
+  if (kind === 'file') ok.forEach((m) => { if (m._corr) { m._logUndo = { prev: st.log[key(m.id)] || null, known: !!st.logOk }; logChoice(m, m._fk, logOrigin(m)); } m._corr = false; });
   if (kind === 'read') ok.forEach((m) => { m.read = true; });
   else { st.msgs = st.msgs.filter((m) => !done.has(m.id)); if (st.removed) done.forEach((id) => st.removed.add(id)); }
   const v = visible(); if (!v.some((m) => m.id === st.sel)) st.sel = v.length ? v[Math.min(Math.max(pos, 0), v.length - 1)].id : null;
@@ -833,7 +854,11 @@ async function undoLast() {
   if (u.kind === 'read') ok.forEach((m) => { m.read = false; });
   else { st.msgs = st.msgs.concat(ok).sort((a, b) => String(b.received).localeCompare(String(a.received))); if (st.removed) ok.forEach((m) => st.removed.delete(m.id)); }
   if (u.kind === 'file' && ok.some((m) => m._logUndo)) {
-    ok.forEach((m) => { if (!m._logUndo) return; const k = key(m.id), p = m._logUndo.prev; if (p) st.log[k] = p; else delete st.log[k]; delete m._logUndo; });
+    ok.forEach((m) => { if (!m._logUndo) return; const k = key(m.id), u = m._logUndo;
+      // a Move made before the stored log was read: its earlier correction is the stored one
+      const p = u.prev || (!u.known && st.logOk ? logStored[k] : null);
+      if (p) { st.log[k] = p; logGone.delete(k); } else { delete st.log[k]; if (u.known || st.logOk) logGone.add(k); else logGone.delete(k); }
+      delete m._logUndo; });
     saveLog();
   }
   if (ok.length) { st.sel = ok[0].id; st.celebrate = false; if (!visible().some((x) => x.id === st.sel)) st.cat = ok[0].t ? ok[0].t.cat : 'all'; }
@@ -1018,10 +1043,12 @@ function renderVoice() {
 function lateCatchesHtml() {
   const late = Object.values(st.log).filter((e) => isLate(e) && Date.now() - Date.parse(e.at) <= 28 * DAY).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const groups = Object.keys(CATS).map((k) => [k, late.filter((e) => e.app === k)]).filter(([, l]) => l.length);
-  const any = Object.keys(st.log).length > 0;
+  const any = Object.keys(st.log).length > 0 || !st.logOk;
+  if (!st.logOk) loadLog().then((ok) => { if (ok && location.hash === '#voice') renderVoice(); });
   return `<section class="card"><h2 style="font-size:18px">Late catches</h2>
       <span class="note">Mail you moved up yourself in the last 28 days, by the lane the app had put it in. A lane without late catches is no proof that it sorts well: mail you handled without changing its category leaves no trace.</span>
-      ${groups.length ? groups.map(([k, l]) => `<div><b>${esc(CATS[k])} · ${l.length}</b>${l.map((e) => `<div class="vr"><span>${esc(e.from)} · ${esc(e.subject)} → ${esc(CATS[e.to] || e.to)} · ${esc(e.age)} ${e.age === 1 ? 'day' : 'days'} old</span></div>`).join('')}</div>`).join('') : '<span>No late catches in the last 28 days.</span>'}
+      ${st.logOk ? '' : '<span class="note warn">Your saved corrections could not be loaded yet, so earlier late catches may be missing here.</span>'}
+      ${groups.length ? groups.map(([k, l]) => `<div><b>${esc(CATS[k])} · ${l.length}</b>${l.map((e) => `<div class="vr"><span>${esc(e.from)} · ${esc(e.subject)} → ${esc(CATS[e.to] || e.to)} · ${esc(e.age)} ${e.age === 1 ? 'day' : 'days'} old</span></div>`).join('')}</div>`).join('') : st.logOk ? '<span>No late catches in the last 28 days.</span>' : ''}
       ${any ? '<div><button type="button" class="btn chip" data-act="wipelog">Clear correction log</button></div>' : ''}</section>`;
 }
 function renderHeader() {
@@ -1048,7 +1075,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
-  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; if (undo) undo.items.forEach((x) => { delete x._logUndo; }); saveLog(); renderVoice(); });
+  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; if (undo) undo.items.forEach((x) => { delete x._logUndo; }); saveLog(); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
@@ -1142,11 +1169,7 @@ async function start() {
       const s = await Promise.race([db.doc(`data/users/${st.uid}/profile`).get(), new Promise((_, no) => setTimeout(no, 10000))]);
       if (s && s.exists) st.profile = Object.assign(structuredClone(DEFAULT_PROFILE), structuredClone(s.data()));
     } catch (e) { setStatus('Could not load your saved profile; using defaults.'); }
-    try {
-      const l = await st.db.doc(logPath()).get(), items = (l && l.exists && l.data().items) || {};
-      const keep = Object.fromEntries(Object.entries(items).filter(([, e]) => e && Date.now() - Date.parse(e.at) <= 180 * DAY));
-      st.log = keep; if (Object.keys(keep).length !== Object.keys(items).length) saveLog();
-    } catch (e) {}
+    await loadLog();
   }
   $('#limit').value = String([20, 50, 100, 200].includes(+st.profile.limit) ? +st.profile.limit : 20);
   await checkAll();
