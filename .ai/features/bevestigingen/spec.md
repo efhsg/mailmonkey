@@ -64,7 +64,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 | Eigenaar klikt Undo | De gebeurtenis telt niet meer mee. |
 | Mail is eerst gecorrigeerd en daarna gearchiveerd | Beide gebeurtenissen blijven; de correctie bepaalt de categorie. |
 | Onbekend of de mail geopend was | Telt als niet geopend. |
-| Opslaan in de privé-opslag mislukt | De mailactie gaat gewoon door; dezelfde eenmalige melding als bij het keuzelogboek. |
+| Opslaan in de privé-opslag mislukt | De mailactie gaat gewoon door; de bestaande melding over mislukte opslag verschijnt. |
 
 ---
 
