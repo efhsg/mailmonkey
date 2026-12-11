@@ -63,6 +63,7 @@ PromptManager action `validate-spec`, one repository-relative target per call:
 | Outlook connector | `outlook-connector/` (`SETUP.md`, `outlook_mcp.py`, `requirements.txt`, `install.sh`) |
 | Mock test harness | `test/` (`serve.py`, `mock-claude.js`, `fixtures.js`, `core.js`) |
 | Feature specs | `.ai/features/<name>/spec.md` |
+| Spec template (PRD contract) | `.claude/templates/spec-prd.md` |
 | PRD linter config | `.ai/config/prd-linter.yaml` |
 | Design documents (Dutch) | `.ai/design/`: `SPEC-leren.md` (learning loop), `REVIEW-SPEC-leren.md`, `FEATURES.md` (backlog) |
 | Reviewer role | `.ai/design/ROL-email-expert.md` (PromptManager role `email-expert`) |
