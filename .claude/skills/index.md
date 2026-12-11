@@ -16,5 +16,5 @@ Each command `/<name>` runs the skill with the same name. Load a skill when the 
 | `note` | Saving a decision or finding in PromptManager |
 | `onboarding` | A new session needs the overview |
 | `audit-config` | Pruning the agent harness: `CLAUDE.md`, rules, config, skills and commands |
-| `optimize-skill` | A skill fires at the wrong moment, is unclear, or leans on rules and gates instead of a goal |
+| `optimize-skill` | A skill is missed or picked at the wrong moment, is unclear, or leans on rules and gates instead of a goal |
 | `custom-buttons` | Offering the owner a choice as buttons |
