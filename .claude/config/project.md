@@ -11,7 +11,7 @@ Single source of truth for project-specific operations.
 | Capabilities | `sample` (Claude), `mcp` (servers `Gmail`, `host:outlook`), `db` + `user` (private storage), `desktop` |
 | Outlook connector | Python 3, `outlook-connector/outlook_mcp.py` (MCP SDK, MSAL, httpx) |
 | Test Framework | Browser mock harness in `test/`; the core suite also runs headless in Docker (`mock-testing.md`) |
-| PromptManager | Project "Mailmonkey" (label MAM), stack Static, root `/projects/mam/mailmonkey` |
+| PromptManager | Project "Mailmonkey" (label MAM), stack Compose (Loop hooks in `.promptmanager/`), root `/projects/mam/mailmonkey` |
 
 **Host-native**: the app and the Outlook connector never run in a container. The connector runs
 from its own venv in `~/.local/share/outlook-connector`, started by the Claude desktop app as MCP

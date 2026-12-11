@@ -30,15 +30,27 @@ Gezaghebbende checklist. `[x]` bewezen, `[ ]` open, `[!]` geblokkeerd.
 
 ## Fase 3: inrichting in PromptManager
 
-- [ ] Fase 1 en 2 gepusht naar `origin/main` (vraagt akkoord eigenaar).
+- [x] Fase 1 en 2 gepusht naar `origin/main` op 2026-12-11 (03bf5ec, akkoord eigenaar).
 - [ ] Projecttoelating: project 37 in `loop.projectIds` (PromptManager-config, nu `[36]`) —
       aparte taak in het PromptManager-project.
-- [ ] Stackwissel Static → Compose in de projectinstellingen (eigenaar).
-- [ ] Twee rollen: ontwikkelaar (Build, Triage), controlerende rol (Review, Acceptance) —
-      goedkeuring eigenaar per rol.
-- [ ] Vijf templates (Build, Review, Acceptance, Triage, Supervisor); E-mailexpert via
+- [x] Stackwissel Static → Compose: door de eigenaar gedaan, `project.stack` = compose (2026-12-11).
+- [x] Ontwikkelaar: bestaande rol Developer (id 58), aangemaakt na de spec, dekt Build en
+      Triage; geen tweede ontwikkelaarsrol.
+- [x] Controlerende rol "Controleur" (id 59, Review en Acceptance): goedgekeurd en
+      opgeslagen 2026-12-11; readback revisie en hash gelijk.
+- [x] Vijf templates (Build, Review, Acceptance, Triage, Supervisor); E-mailexpert via
       rollabel bij Review — goedkeuring eigenaar per template.
-- [ ] Loop-type "Implementation" met de vier stappen en Supervisor, modellen als AIMM.
+      Build: aangemaakt 2026-12-11, id 331 (Developer 58, actief, alleen Workflow).
+      Review: aangemaakt 2026-12-11, id 332 (Controleur 59, rollabel Review 128, actief, alleen Workflow).
+      Acceptance: aangemaakt 2026-12-11, id 333 (Controleur 59, actief, alleen Workflow).
+      Triage: aangemaakt 2026-12-11, id 334 (Developer 58, actief, alleen Workflow).
+      Supervisor: aangemaakt 2026-12-11, id 335 (geen standaardrol, actief, alleen Workflow).
+      Review krijgt Controleur 59 plus rollabel Review (128, hangt al aan E-mailexpert).
+- [ ] Loop-type "Implementation" (Workflow 15): vier stappen met Loop-rol en model aangemaakt
+      2026-12-11 via `workflow/save` (Build 331 claude-opus-5-5 medium; Review 332
+      primary_quality codex gpt-6.2-sol high; Acceptance 333 claude-opus-5-5 medium; Triage 334
+      claude-opus-5-5 medium). Open voor de eigenaar in de Workflow-editor, want het tool kent
+      ze niet: Build als Loop-start markeren; Supervisor-template 335 met claude-opus-5-5 high.
 - [ ] AC-implloop1 en 2: startcontrole groen, rollen zichtbaar.
 
 ## Acceptatie (eerste Loop, keuzelogboek)
