@@ -7,7 +7,7 @@ correct and safe. Ask only for a real scope choice or something irreversible.
 
 ## Instruction priority
 
-Session instructions, then the user's task, then repository rules.
+Session instructions, then `owner-needs.md`, then the user's task, then the other rules.
 
 ## Fix causes, not symptoms
 

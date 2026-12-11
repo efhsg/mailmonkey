@@ -44,16 +44,9 @@ node --check /path/to/extracted.js
 python3 -m py_compile outlook-connector/outlook_mcp.py
 ```
 
-### Mock test server
-
-```bash
-python3 -I test/serve.py 8765
-```
-
 ### Validate a spec
 
-PromptManager action `validate-spec`, one repository-relative target per call:
-`.ai/features/<name>/spec.md`. Forbidden tokens: `.ai/config/prd-linter.yaml`.
+`.claude/skills/validate-spec.md`.
 
 ## File Structure
 

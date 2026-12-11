@@ -1,6 +1,6 @@
 # Publishing
 
-Why: `.claude/rules/publishing.md`. The committed `index.html` is what gets published, so Git and the live version stay equal.
+Why: `.claude/rules/publishing.md`.
 
 ## Steps
 
