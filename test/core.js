@@ -28,7 +28,15 @@
       const undo2 = [...document.querySelectorAll('#toast button')].find((b) => /Undo/.test(b.textContent) && !b.hidden);
       if (undo2) { undo2.click(); await m().wait(600); }
       const after = logged();
-      return { pass: last.folder === 'inbox' && back && moved === 1 && after === 0, detail: `reverse write ${JSON.stringify(last)}, row back ${back}, correction after Move ${moved}, after Undo ${after}` };
+      const rows = (re) => [...document.querySelectorAll('#list .row')].filter((r) => re.test(r.textContent)).length;
+      await m().lane('all'); const movedBack = rows(/Weekend deals/);
+      // Undo of Mark as read keeps the mail in the list exactly once
+      await m().open(/Weekend deals/); await m().act('read', 500);
+      const undo3 = [...document.querySelectorAll('#toast button')].find((b) => /Undo/.test(b.textContent) && !b.hidden);
+      if (undo3) { undo3.click(); await m().wait(500); }
+      await m().lane('all'); const readOnce = rows(/Weekend deals/);
+      return { pass: last.folder === 'inbox' && back && moved === 1 && after === 0 && movedBack === 1 && readOnce === 1,
+        detail: `reverse write ${JSON.stringify(last)}, row back ${back}, correction after Move ${moved}, after Undo ${after}, rows after Move undo ${movedBack}, after Read undo ${readOnce}` };
     }],
     ['3', 'Learning never sorts a protected sender down', async () => {
       await m().lane('fyi'); await m().open(/Controleer/);

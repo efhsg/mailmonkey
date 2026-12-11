@@ -831,11 +831,11 @@ async function undoLast() {
   st.busy = true; render();
   const { ok, failed } = await runKind(u.items, u.kind, false, () => {});
   if (u.kind === 'read') ok.forEach((m) => { m.read = false; });
+  else { st.msgs = st.msgs.concat(ok).sort((a, b) => String(b.received).localeCompare(String(a.received))); if (st.removed) ok.forEach((m) => st.removed.delete(m.id)); }
   if (u.kind === 'file' && ok.some((m) => m._logUndo)) {
     ok.forEach((m) => { if (!m._logUndo) return; const k = key(m.id), p = m._logUndo.prev; if (p) st.log[k] = p; else delete st.log[k]; delete m._logUndo; });
     saveLog();
   }
-  else { st.msgs = st.msgs.concat(ok).sort((a, b) => String(b.received).localeCompare(String(a.received))); if (st.removed) ok.forEach((m) => st.removed.delete(m.id)); }
   if (ok.length) { st.sel = ok[0].id; st.celebrate = false; if (!visible().some((x) => x.id === st.sel)) st.cat = ok[0].t ? ok[0].t.cat : 'all'; }
   st.busy = false; render();
   toast(failed.length ? 'Undone, except ' + failed.length + '. Check your mailbox.' : 'Undone.', false);
@@ -1048,7 +1048,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
-  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; saveLog(); renderVoice(); });
+  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; if (undo) undo.items.forEach((x) => { delete x._logUndo; }); saveLog(); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
