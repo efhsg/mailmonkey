@@ -1,7 +1,7 @@
 # Functionele specificatie: keuzelogboek
 
 **Feature-map:** `.ai/features/keuzelogboek/`
-**Status:** draft
+**Status:** accepted
 **Feature-slug:** keuzelog
 **Aangemaakt:** 2026-12-10
 
