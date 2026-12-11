@@ -15,4 +15,5 @@ Each command `/<name>` runs the skill with the same name. Load a skill when the 
 | `publish` | Putting a committed app version live |
 | `note` | Saving a decision or finding in PromptManager |
 | `onboarding` | A new session needs the overview |
+| `audit-config` | Pruning the agent harness: `CLAUDE.md`, rules, config, skills and commands |
 | `custom-buttons` | Offering the owner a choice as buttons |
