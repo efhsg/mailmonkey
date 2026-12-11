@@ -1,6 +1,6 @@
 # Functionele specificatie: keuzelogboek
 
-**Feature-map:** `.ai/features/keuzelogboek/`
+**Feature-map:** `.ai/features/.archive/keuzelogboek/`
 **Status:** accepted
 **Feature-slug:** keuzelog
 **Aangemaakt:** 2026-12-10
