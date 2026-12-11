@@ -46,12 +46,16 @@ Gezaghebbende checklist. `[x]` bewezen, `[ ]` open, `[!]` geblokkeerd.
       Triage: aangemaakt 2026-12-11, id 334 (Developer 58, actief, alleen Workflow).
       Supervisor: aangemaakt 2026-12-11, id 335 (geen standaardrol, actief, alleen Workflow).
       Review krijgt Controleur 59 plus rollabel Review (128, hangt al aan E-mailexpert).
-- [ ] Loop-type "Implementation" (Workflow 15): vier stappen met Loop-rol en model aangemaakt
-      2026-12-11 via `workflow/save` (Build 331 claude-opus-5-5 medium; Review 332
-      primary_quality codex gpt-6.2-sol high; Acceptance 333 claude-opus-5-5 medium; Triage 334
-      claude-opus-5-5 medium). Open voor de eigenaar in de Workflow-editor, want het tool kent
-      ze niet: Build als Loop-start markeren; Supervisor-template 335 met claude-opus-5-5 high.
-- [ ] AC-implloop1 en 2: startcontrole groen, rollen zichtbaar.
+- [x] Loop-type "Implementation" (Workflow 15): vier stappen met Loop-rol en model via
+      `workflow/save`; eigenaar markeerde Build als Loop-start en koos Supervisor 335.
+- [ ] Supervisor-model als AIMM (Claude claude-opus-5-5, high): Workflow 15 heeft geen
+      Supervisor-provider, dus de Loop valt terug op Codex (`LoopSupervisor::DEFAULT_PROVIDER`)
+      met de Codex-instellingen van het project. Eigenaar zet het in de Workflow-editor.
+- [x] AC-implloop1: startcontrole (readiness, keuzelogboek, Workflow 15) 2026-12-11 alle
+      regels groen, ook "Project allowed" (`loop.projectIds` = [36, 37]).
+- [ ] AC-implloop2: in de database Build/Triage → Developer 58, Review/Acceptance →
+      Controleur 59, Review met rollabel 128 (E-mailexpert). Zichtbaar in de interface: niet
+      aangetoond; de tekstweergave van de editpagina toont de gekozen optie niet.
 
 ## Acceptatie (eerste Loop, keuzelogboek)
 
