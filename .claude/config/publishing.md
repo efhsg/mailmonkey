@@ -15,7 +15,7 @@ Why: `.claude/rules/publishing.md`.
 - Write tools run only directly after a click in the artifact; otherwise the call returns `cancelled`.
   - Outlook writes go as one batched `update_messages` call right after the click.
   - Calls that still need a click get a **Finish** button.
-- A limit on tool calls in flight returns `rate_limited`; the app keeps Gmail concurrency at 4.
+- A limit on tool calls in flight returns `rate_limited`; the app limits Gmail concurrency.
 
 ## Outlook connector
 

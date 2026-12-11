@@ -21,17 +21,8 @@ Open `http://localhost:8765/` and drive the page from the browser console or a J
 
 ## Test API (`window.mock`)
 
-| Call | Does |
-|------|------|
-| `await mock.sortNow()` | Presses Sort now and waits |
-| `await mock.lane('jobs')` | Opens a lane (`urgent`, `reply`, `receipt`, `keep`, `jobs`, `other`, `fyi`, `news`) |
-| `await mock.open(/subject/)` | Opens the first row matching the regex |
-| `await mock.act('done')` | Clicks a reader button (`done`, `read`, `archive`, `file`, …) |
-| `mock.click(selector)` | Clicks any element |
-| `mock.counts()`, `mock.card()`, `mock.toast()` | Lane counts, rule-idea card text, toast text |
-| `mock.writes`, `mock.calls`, `mock.prompts` | Recorded mailbox writes, all tool calls, all prompts sent to Claude |
-| `mock.failNext(tool, code)` | Next call fails: `cancelled` (needs a click), `declined`, `rate_limited`, `tool_error`, `server_not_connected`, `needs_reauth` |
-| `mock.setRuleIdea(answer)` | Claude's answer for the next rule idea |
+`window.mock` drives the page and records mailbox writes, tool calls and prompts. Its calls and
+the failure codes are in the `window.mock` block of `test/mock-claude.js`.
 
 The mocked sorter returns each fixture's `category`. Claude's real choices are never tested.
 

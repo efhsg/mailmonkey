@@ -11,6 +11,6 @@ Every change serves that; these needs outrank a spec or request that conflicts w
 4. **Mail stays private.** Data stays in the artifact's private storage; email content goes only
    to Claude for sorting and drafting, and the owner can wipe what the app keeps.
 5. **Deadlines are not missed.** A missed email that needed action costs far more than an extra
-   one in Urgent or Needs reply. Government, banks, insurers and municipalities send deadlines,
-   so learning never sorts their mail below Needs reply, and moving any mail down needs more
-   certainty than moving it up.
+   one in Urgent or Needs reply. Protected senders set deadlines; the owner's list in Your voice
+   says who they are. Learning never sorts their mail below Needs reply, and moving any mail
+   down needs more certainty than moving it up.

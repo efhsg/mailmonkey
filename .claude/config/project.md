@@ -53,8 +53,8 @@ python3 -m py_compile outlook-connector/outlook_mcp.py
 | Type | Location |
 |------|----------|
 | App | `inbox-app/index.html` |
-| Outlook connector | `outlook-connector/` (`SETUP.md`, `outlook_mcp.py`, `requirements.txt`, `install.sh`) |
-| Mock test harness | `test/` (`serve.py`, `mock-claude.js`, `fixtures.js`, `core.js`) |
+| Outlook connector | `outlook-connector/` |
+| Mock test harness | `test/` |
 | Feature specs | `.ai/features/<name>/spec.md` |
 | Spec template (PRD contract) | `.claude/templates/spec-prd.md` |
 | PRD linter config | `.ai/config/prd-linter.yaml` |
@@ -70,14 +70,12 @@ python3 -m py_compile outlook-connector/outlook_mcp.py
 | Sender rule | Fixed category for an address, a domain, or an address plus subject words |
 | Age rule | Shows a Clean up button for old mail in one lane; never acts by itself |
 | Rule idea | Suggested rule after a correction; the owner adds or declines it |
-| Protected sender | Government, bank or insurer domain; never sorted below Needs reply by learning |
+| Protected sender | Domain on the owner's list in Your voice; never sorted below Needs reply by learning |
 | Category correction | Change category or Move to another folder: the sort was wrong |
 | Processing choice | Read or archive in a lane: says what the owner did, not that the sort was wrong |
 | Your voice | Profile page: writing rules, sign-off, sender rules, protected senders |
 
 ## Mail tools used by the app
 
-| Account | Server | Tools |
-|---------|--------|-------|
-| Gmail | `Gmail` (official connector) | `search_threads`, `get_message`, `get_thread`, `create_draft`, `update_draft`, `send_message`, `label_thread`, `unlabel_thread`, `list_labels`, `create_label` |
-| Outlook.com | `host:outlook` (local connector) | `whoami`, `list_messages`, `get_message`, `list_sent_messages`, `create_reply_draft`, `send_draft`, `mark_read`, `move_message`, `update_messages` |
+The app's tool calls are in `inbox-app/index.html`. The Outlook tools are defined in
+`outlook-connector/outlook_mcp.py`; the Gmail tools come from the official connector.

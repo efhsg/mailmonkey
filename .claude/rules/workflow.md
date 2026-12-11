@@ -16,8 +16,9 @@ fact, sharpen the goal. Add a rule only when nothing else works, and say why.
 
 ## One owner per agreement
 
-Each agreement lives in one place; others refer to it. Keep `CLAUDE.md` plus
-`.claude/rules/` under 7,000 characters.
+Each agreement lives in one place; others refer to it. A product fact (a list, a value, a
+tool name) belongs to the app, a test or a spec: refer to it, do not copy it. Keep
+`CLAUDE.md` plus `.claude/rules/` under 7,000 characters.
 
 ## Specs
 

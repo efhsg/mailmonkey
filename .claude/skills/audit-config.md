@@ -32,6 +32,9 @@ changes only `*.md`; anything else becomes a proposal for a branch.
    - **One norm, one owner.** Who sets a limit or norm (`7,000`)? Do scope, unit and
      exceptions match wherever it recurs? A spec that repeats a norm because an acceptance
      criterion checks it is not a duplicate.
+   - **Product facts.** Does the harness copy a list, value or tool name that the app, a
+     test or a spec owns (`rules/workflow.md` → One owner per agreement)? The copy becomes a
+     reference; a term and its meaning stay.
    - **Reference and description.** Does the target of a reference say what the referring
      sentence promises, and does a command's `description` match what it does?
 
