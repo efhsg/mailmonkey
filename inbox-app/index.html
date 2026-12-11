@@ -360,12 +360,14 @@ function saveProfile() { clearTimeout(profTimer); profTimer = setTimeout(() => q
 /* ---------- correction log: one category correction per mail, never the mail text ---------- */
 const logPath = () => `data/users/${st.uid}/corrections`;
 // Until the stored log is read, st.log holds only this session's changes: writing it then would erase older corrections.
-let logStored = {}, logLoading = null;
+let logStored = {}, logLoading = null, logGen = 0; // logGen: a wipe makes any read started before it stale
 const logGone = new Set();
 function loadLog() {
   if (st.logOk) return Promise.resolve(true);
   if (!st.db || !st.uid) { st.logOk = true; return Promise.resolve(true); }
+  const gen = logGen;
   return logLoading || (logLoading = Promise.race([st.db.doc(logPath()).get(), new Promise((_, no) => setTimeout(no, 10000))]).then((d) => {
+    if (gen !== logGen) return st.logOk;
     const stored = (d && d.exists && d.data().items) || {}, changed = Object.keys(st.log).length + logGone.size > 0;
     const items = Object.assign({}, stored, st.log); logGone.forEach((k) => { delete items[k]; });
     st.log = Object.fromEntries(Object.entries(items).filter(([, e]) => e && Date.now() - Date.parse(e.at) <= 180 * DAY));
@@ -1075,7 +1077,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
-  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; if (undo) undo.items.forEach((x) => { delete x._logUndo; }); saveLog(); renderVoice(); });
+  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null; if (undo) undo.items.forEach((x) => { delete x._logUndo; }); saveLog(); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
