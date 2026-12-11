@@ -1,0 +1,4 @@
+# Only the app page and the mock harness go into an image; never tokens, .env or the connector.
+*
+!inbox-app/index.html
+!test/
