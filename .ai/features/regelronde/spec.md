@@ -34,7 +34,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 - Start bij het openen van de app als de vorige ronde 7 dagen of langer geleden is en er minstens 30 nieuwe gebeurtenissen in het keuzelogboek zijn (correcties, bevestigingen en verwerkingskeuzes).
 - De app telt zelf per afzender, per domein en per afzender plus onderwerpwoord welke uitkomst volgde, en bij welke leeftijd.
 - Drempels per richting:
-  - mail hoger zetten: minstens 4 keer, minstens 80% gelijk;
+  - late vangsten (keuzelogboek §3): minstens 4 keer, minstens 80% gelijk;
   - mail lager zetten: minstens 6 keer, geen enkele uitzondering, nooit voor beschermde afzenders;
   - overige: minstens 4 keer, minstens 80% gelijk.
 - Alleen categorie-correcties leveren een indelingsregel op; verwerkingskeuzes hooguit een opruimregel op leeftijd.
@@ -98,4 +98,4 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 ## 10. Open punten **[optioneel]**
 
-- **OP-regelronde-A** — Blijven de kaartjes per klik bestaan? Advies uit de review: alleen na 2 gelijke correcties, behalve als de correctie mail hoger zet (dan meteen). Beslist: eigenaar, vóór de bouw.
+- **OP-regelronde-A** — Blijven de kaartjes per klik bestaan? Advies uit de review: alleen na 2 gelijke correcties, behalve als de correctie een late vangst is (dan meteen). Beslist: eigenaar, vóór de bouw.

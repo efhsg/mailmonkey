@@ -13,7 +13,7 @@
 
 Verbeteren gebeurt nu op klachten van de eigenaar. Dat werkt, maar mist wat niet opvalt: knoppen die nooit gebruikt worden, acties die vaak mislukken, en vooral mail die te laat gezien wordt. De review noemde late vangsten de belangrijkste meting, en waarschuwde dat snelheid alleen niets zegt: sneller kan ook meer bulk uit vermoeidheid betekenen. De metingen bevatten alleen getallen, zodat ze veilig te delen zijn met een ontwikkelsessie.
 
-**Geparkeerd** tot OP-frictie-A beantwoord is: de belangrijkste gebruiker, een ontwikkelsessie, kan de metingen nog niet lezen. De late vangsten per week toont het keuzelogboek al.
+**Geparkeerd** tot OP-frictie-A beantwoord is: de belangrijkste gebruiker, een ontwikkelsessie, kan de metingen nog niet lezen. De late vangsten per lane toont het keuzelogboek al.
 
 Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 
@@ -34,7 +34,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 ### In scope
 
 - Weektotalen, één per kalenderweek:
-  - late vangsten per week, overgenomen uit het keuzelogboek en niet opnieuw geteld;
+  - late vangsten per week, geteld uit de correcties in het keuzelogboek met de definitie van late vangst daar (keuzelogboek §3);
   - bulk in Urgent en Needs reply;
   - correcties per richting (Claude koos X, eigenaar koos Y), uit het keuzelogboek;
   - Undo-percentage per knop;
@@ -80,7 +80,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 ## 6. Acceptatiecriteria **[verplicht]**
 
 - AC-frictie1 — Een weektotaal bevat alleen getallen en geen afzender, onderwerp of mailtekst.
-- AC-frictie2 — Het overzicht toont bovenaan de late vangsten per week, gelijk aan de telling in het keuzelogboek.
+- AC-frictie2 — Het overzicht toont bovenaan de late vangsten per week, volgens de definitie van late vangst in het keuzelogboek.
 - AC-frictie3 — Bulk in Urgent en Needs reply is zichtbaar als aparte telling.
 - AC-frictie4 — Het overzicht toont mislukte acties per foutsoort, en Finish-klikken als aparte telling.
 - AC-frictie5 — "Nooit gebruikt" toont pas na 4 weken knoppen, en vermeldt Undo, Send en Change category nooit.
