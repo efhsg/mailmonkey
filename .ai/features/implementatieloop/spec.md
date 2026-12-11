@@ -13,7 +13,7 @@
 
 Nu gaat een update met de hand en verspreid over twee plekken. Een run in PromptManager kan bouwen en committen, maar niet testen in een browser en niet publiceren. Daarvoor is een aparte Claude-sessie op de computer van de eigenaar nodig. Elke overdracht kost tijd en kan vergeten worden. AIMM levert al via een Loop: bouwen, controleren, review, acceptatie en release. Mailmonkey krijgt dezelfde Loop.
 
-Een Loop werkt alleen met een ingericht Loop-type in het eigen project: een startstap Build, de stappen Review, Acceptance en Triage, en een Supervisor, elk met een prompt template. PromptManager zoekt die templates alleen in het project van het Loop-type. De templates van AIMM zijn op AIMM geschreven en zwaar; mailmonkey schrijft vijf eigen, korte templates die op doel en intentie sturen (`.claude/rules/workflow.md`), met die van AIMM alleen als voorbeeld. Een rol hangt via een rollabel aan een template. Deze inrichting is het eerste deel.
+Een Loop werkt alleen met een ingericht Loop-type in het eigen project: een startstap Build, de stappen Review, Acceptance en Triage, en een Supervisor, elk met een prompt template. PromptManager zoekt die templates alleen in het project van het Loop-type. De templates van AIMM zijn op AIMM geschreven en zwaar; mailmonkey schrijft vijf eigen, korte templates die op doel en intentie sturen (`.claude/rules/workflow.md`), met die van AIMM alleen als voorbeeld. Elk staptemplate toont in PromptManager zijn rol. Deze inrichting is het eerste deel.
 
 De release betekent hier: de geaccepteerde versie staat op `main` en is gepusht. Publiceren naar de artifact kan alleen de Claude-installatie op de computer van de eigenaar, niet de container van PromptManager; zo is op 2026-12-10 vastgesteld. De Loop haalt de overdracht voor het testen weg; publiceren blijft daarom één handeling van de eigenaar na de Loop (`/publish`).
 
@@ -38,9 +38,9 @@ Grens met `.claude/rules/owner-needs.md`: de acceptatie in de Loop is de goedkeu
 Deel 1, de inrichting:
 
 - Vijf eigen prompt templates in het project Mailmonkey (Build, Review, Acceptance, Triage, Supervisor), kort en op doel en intentie, geschreven voor mailmonkey: de kerntest als bewijs, `main` als release, en de behoeften uit `.claude/rules/owner-needs.md`.
-- Per template een rol via een rollabel, om te beginnen met twee nieuwe rollen: een ontwikkelaar voor Build en Triage, en één controlerende rol voor Review, Acceptance en Supervisor. De E-mailexpert doet vast mee in Review.
+- Per staptemplate een rol, om te beginnen met twee nieuwe rollen: een ontwikkelaar voor Build en Triage, en één controlerende rol voor Review en Acceptance. De E-mailexpert doet vast mee in Review. De Supervisor draagt zijn rol in zijn templatetekst.
 - Een Loop-type "Implementation" in het project Mailmonkey met die vier stappen en een Supervisor, om te beginnen met dezelfde modellen per stap als AIMM.
-- Het Loop-contract van mailmonkey: welke controles draaien, welk commando de release doet, en welke paden een Loop alleen met akkoord van de eigenaar wijzigt (de kerntest met zijn testmails en nagebootste runtime, het releasecommando en het contract zelf).
+- Het Loop-contract van mailmonkey: welke controles draaien, welk commando de release doet, en welke paden een Loop alleen met akkoord van de eigenaar wijzigt (de kerntest met zijn testmails en nagebootste runtime, wat de kerntest zonder venster uitvoert, het releasecommando en het contract zelf).
 
 Deel 2, levering:
 
@@ -89,25 +89,24 @@ Deel 2, levering:
 
 ## 6. Acceptatiecriteria **[verplicht]**
 
-- AC-implloop1 — Het project Mailmonkey bevat actieve prompt templates voor Build, Review, Acceptance, Triage en Supervisor.
-- AC-implloop2 — Elk van de vijf templates toont een rol via een rollabel.
-- AC-implloop3 — De startcontrole van PromptManager toont voor het Loop-type van mailmonkey alle bouwstenen groen, ook "Project allowed".
-- AC-implloop4 — Een Claude-sessie van de eigenaar en het Loops-menu van PromptManager starten elk een Loop op een mailmonkey-spec, en PromptManager toont die Loop.
-- AC-implloop5 — De controles van de Loop draaien de kerntest zonder open browservenster, en het resultaat vermeldt per kernfunctie geslaagd of mislukt.
-- AC-implloop6 — Een mislukte kernfunctie blokkeert het aanbod.
-- AC-implloop7 — Wijzigt een Loop-stap een beschermd pad, dan meldt de Loop dat pad aan de eigenaar en biedt hij zonder diens akkoord geen versie aan.
-- AC-implloop8 — Het aanbod bevat een link naar de acceptatieomgeving en het verslag van de Acceptance-stap.
-- AC-implloop9 — Zonder acceptatie van de eigenaar produceert de Loop geen commit op `main`.
-- AC-implloop10 — Na acceptatie staat de geaccepteerde commit op `main` en op de remote, en PromptManager toont de Loop als geleverd.
-- AC-implloop11 — Een geslaagde release vermeldt de nieuwe commit op `main`, de vorige commit als back-up en dat publiceren met `/publish` nog nodig is.
+- AC-implloop1 — De startcontrole van PromptManager toont voor het Loop-type van mailmonkey alle bouwstenen groen, met actieve templates van het project Mailmonkey voor Build, Review, Acceptance, Triage en Supervisor en ook "Project allowed".
+- AC-implloop2 — De templates voor Build, Review, Acceptance en Triage tonen in PromptManager hun rol, en Review toont daarnaast de E-mailexpert.
+- AC-implloop3 — Een Claude-sessie van de eigenaar en het Loops-menu van PromptManager starten elk een Loop op een mailmonkey-spec, en PromptManager toont die Loop.
+- AC-implloop4 — De controles van de Loop draaien de kerntest zonder open browservenster, en het resultaat vermeldt per kernfunctie geslaagd of mislukt.
+- AC-implloop5 — Een mislukte kernfunctie laat de controle falen en blokkeert het aanbod.
+- AC-implloop6 — Wijzigt een Loop-stap een beschermd pad, dan meldt de Loop dat pad aan de eigenaar en biedt hij zonder diens akkoord geen versie aan.
+- AC-implloop7 — Het aanbod bevat een link naar de acceptatieomgeving en het verslag van de Acceptance-stap.
+- AC-implloop8 — Zonder acceptatie van de eigenaar produceert de Loop geen commit met de gebouwde wijziging op `main`.
+- AC-implloop9 — Na acceptatie staat de geaccepteerde commit op `main` en op de remote, en PromptManager toont de Loop als geleverd.
+- AC-implloop10 — Een geslaagde release vermeldt de nieuwe commit op `main`, de vorige commit als back-up en dat publiceren met `/publish` nog nodig is.
 
 ---
 
 ## 7. Impact op bestaande flows en data **[verplicht]**
 
 - **Raakt:** in PromptManager de prompt templates, rollen, rollabels en het Loop-type van het project Mailmonkey, de stack-instelling van het project (van Static naar Compose) en de lijst met projecten die Loops mogen starten; in mailmonkey het Loop-contract, de containerstack voor kerntest en acceptatieomgeving, de testopzet in `test/` met haar beschrijving (`.claude/config/mock-testing.md`, skill `mock-test`) en `.claude/config/project.md` → Environment en Where work runs.
-- **Blokkeert:** de wijziging in het PromptManager-project die mailmonkey Loops toestaat. De eerste Loop start pas als deel 1 en deel 2 af zijn; deze spec zelf wordt dus zonder Loop gebouwd.
-- **Blokkeert-door:** het keuzelogboek en de specs daarna worden via deze Loop geleverd.
+- **Blokkeert:** de wijziging in het PromptManager-project die mailmonkey Loops toestaat. De eerste Loop start pas als deel 1 en deel 2 af zijn; deze spec zelf wordt dus zonder Loop gebouwd. De bouw begint met het bewijs dat de kerntest zonder venster in de containerstack dezelfde uitkomst geeft als in de browser; zonder dat bewijs heeft de rest geen waarde.
+- **Blokkeert-door:** het keuzelogboek en de specs daarna worden via deze Loop geleverd. De eerste Loop, op het keuzelogboek, is de acceptatie van deze spec: daar worden AC-implloop3, 4 en 7 tot en met 10 waargenomen, AC-implloop3 voor één startplek; de andere startplek volgt bij de tweede Loop. AC-implloop5 wordt vooraf aangetoond met één opzettelijk gebroken kernfunctie; AC-implloop6 volgt bij de eerste spec die de kerntest raakt.
 - **Effect op bestaande data:** geen; de Loop raakt de artifact en zijn versiegeschiedenis niet.
 - **Effect op bestaande gebruikers:** publiceren blijft `/publish` vanuit een desktop-sessie; zolang de eigenaar dat niet doet, blijft de vorige versie live. Na de stackwissel heeft elke worktree van mailmonkey, ook een chat-worktree, de Docker-engine voor agents nodig.
 
@@ -115,6 +114,6 @@ Deel 2, levering:
 
 ## 8. Validatie en randvoorwaarden **[optioneel]**
 
-- **Precondities:** de spec waarop de Loop start is gevalideerd.
-- **Invariants:** echte mail wordt in de hele Loop niet aangeraakt; op `main` komt via de Loop alleen een geaccepteerde commit.
+- **Precondities:** de spec waarop de Loop start is gevalideerd en gecommit op `main`.
+- **Invariants:** echte mail wordt in de hele Loop niet aangeraakt; een commit met de gebouwde wijziging komt via de Loop alleen na acceptatie op `main`.
 - **Postcondities:** `main` bevat de geaccepteerde commit, of is ongewijzigd met een gemelde reden.
