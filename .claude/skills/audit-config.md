@@ -30,8 +30,8 @@ changes only `*.md`; anything else becomes a proposal for a branch.
    - **Execution.** Does a script, test or skill that executes a rule do what the rule says,
      such as `test/core.js` against `rules/testing.md` → The core?
    - **One norm, one owner.** Who sets a limit or norm (`7,000`)? Do scope, unit and
-     exceptions match wherever it recurs? A spec may name a norm that an acceptance
-     criterion checks.
+     exceptions match wherever it recurs? A spec that repeats a norm because an acceptance
+     criterion checks it is not a duplicate.
    - **Reference and description.** Does the target of a reference say what the referring
      sentence promises, and does a command's `description` match what it does?
 
@@ -39,7 +39,8 @@ changes only `*.md`; anything else becomes a proposal for a branch.
    agent needs to work with that check stays, such as that `test/core.js` fakes Claude's
    answers.
 3. **Proposal.** Per file, what stays, what can go and why, with the size before and after.
-   Under the limit, without duplicates or contradictions: report *nothing to do* and stop.
+   When every rule earns its place, with no duplicates or contradictions and the core under
+   its limit: report *nothing to do* and stop.
    Otherwise change nothing yet and end the turn with `Apply / Stop?`. Apply is the owner's
    go-ahead for the changes, the commit and the push.
 4. **Apply after approval.** Keep headings and numbered items that other files refer to
