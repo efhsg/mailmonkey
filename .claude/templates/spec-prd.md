@@ -1,7 +1,7 @@
 # Functionele specificatie: <feature-name>
 
 **Feature-map:** `.ai/features/<feature-name>/`
-**Status:** draft  <!-- toegestaan: draft | in-review | accepted -->
+**Status:** draft  <!-- toegestaan: draft | in-review | accepted; accepted na een review zonder blokkerende bevindingen; wijzig je een accepted spec, zet Status terug op draft -->
 **Feature-slug:** <slug>  <!-- korte afkorting voor AC-prefix, bv. "multimodel", "scaffold" -->
 **Aangemaakt:** <date-time>  <!-- eenmalig bij generatie; voor updates is git-log leidend, niet dit veld -->
 
