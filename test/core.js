@@ -20,7 +20,15 @@
       undo.click(); await m().wait(500);
       const last = (m().writes.at(-1).input.updates || [])[0] || {};
       const back = [...document.querySelectorAll('.row')].some((r) => /This week in tech/.test(r.textContent));
-      return { pass: last.folder === 'inbox' && back, detail: `reverse write ${JSON.stringify(last)}, row back ${back}` };
+      // Undo of a Move to another lane's folder also takes back the category correction it logged
+      const logged = () => { const p = Object.keys(m().state.store).find((k) => k.endsWith('/corrections')); return p ? Object.values(m().state.store[p].items || {}).filter((e) => e.to === 'receipt').length : 0; };
+      await m().lane('news'); await m().open(/Weekend deals/);
+      m().click('#reader [data-act=file][data-folder=receipt]'); await m().wait(600);
+      const moved = logged();
+      const undo2 = [...document.querySelectorAll('#toast button')].find((b) => /Undo/.test(b.textContent) && !b.hidden);
+      if (undo2) { undo2.click(); await m().wait(600); }
+      const after = logged();
+      return { pass: last.folder === 'inbox' && back && moved === 1 && after === 0, detail: `reverse write ${JSON.stringify(last)}, row back ${back}, correction after Move ${moved}, after Undo ${after}` };
     }],
     ['3', 'Learning never sorts a protected sender down', async () => {
       await m().lane('fyi'); await m().open(/Controleer/);

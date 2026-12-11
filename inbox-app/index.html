@@ -182,7 +182,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const safeUrl = (u) => (typeof u === 'string' && u.startsWith('https://')) ? u : '';
 const $ = (s) => document.querySelector(s);
 const st = { msgs: [], sel: null, acct: 'all', cat: 'all', profile: structuredClone(DEFAULT_PROFILE), busy: false,
-  mcp: null, sample: null, db: null, uid: null, ai: true, rowNote: {} };
+  mcp: null, sample: null, db: null, uid: null, ai: true, rowNote: {}, log: {} };
 const RO = { cache: { staleTime: 36e5, gcTime: 864e5 } }, NC = { cache: false };
 const call = (server, tool, input, opts) => st.mcp.callTool(server, tool, input, opts || NC).then((r) => r.payload);
 const clean = (m) => String(m || '').replace(/^Error executing tool \w+: /, '');
@@ -357,6 +357,28 @@ const mailPath = (m) => `data/users/${st.uid}/lists/mail/${key(m.id)}`;
 function saveMsg(m) { queueWrite(mailPath(m), { msgId: m.id, t: m.t || null, draft: m.draft || '', draftId: m.draftId || '', draftSaved: m.draftSaved || '', sent: !!m.sent }); }
 let profTimer;
 function saveProfile() { clearTimeout(profTimer); profTimer = setTimeout(() => queueWrite(`data/users/${st.uid}/profile`, st.profile), 700); }
+/* ---------- correction log: one category correction per mail, never the mail text ---------- */
+const logPath = () => `data/users/${st.uid}/corrections`;
+function saveLog() { queueWrite(logPath(), { items: st.log }); }
+// Where the app had put this mail before the owner's first correction, and whether Claude or a rule put it there.
+function logOrigin(m) {
+  const e = st.log[key(m.id)]; if (e) return { cat: e.app, src: e.src };
+  const t = m.t; if (t && t.orig) return t.orig.cat ? t.orig : null; // cat null: Claude could not sort it, so nothing to correct
+  if (!t || !CATS[t.cat]) return null;
+  return { cat: t.cat, src: t.rule || t.manual ? 'rule' : 'claude' };
+}
+// Records the owner's latest lane for one mail; back in the app's lane means no correction.
+function logChoice(m, to, o) {
+  const k = key(m.id);
+  if (!o || !CATS[to]) return;
+  if (to === o.cat) delete st.log[k];
+  else st.log[k] = { ref: k, app: o.cat, src: o.src, to, at: new Date().toISOString(), age: Math.floor(ageDays(m)),
+    from: String(m.from.name || m.from.address || '').slice(0, 120), addr: String(m.from.address || '').slice(0, 200), subject: String(m.subject || '').slice(0, 120) };
+  saveLog();
+}
+const RANK = (c) => c === 'urgent' ? 0 : c === 'reply' ? 1 : 2;
+// A late catch: mail the owner had to move up to Urgent or Needs reply, or to Receipt from a lane nobody watches.
+const isLate = (e) => (HIGH.includes(e.to) && RANK(e.to) < RANK(e.app)) || (e.to === 'receipt' && ['other', 'fyi', 'news'].includes(e.app));
 
 /* ---------- errors ---------- */
 function mcpProblem(e, acct) {
@@ -744,9 +766,12 @@ async function tidy(list, kind, auto, merge) {
   st.busy = true; render();
   const pos = visible().findIndex((m) => m.id === st.sel);
   if (kind === 'done') list.forEach((m) => { m._wasRead = !!m.read; });
+  if (kind === 'file') list.forEach((m) => { delete m._logUndo; });
   const { ok, failed } = await runKind(list, kind, true,
     (n) => { if (list.length > 1) setStatus({ read: 'Marking as read ', archive: 'Archiving ', file: 'Moving ', done: 'Marking as read and archiving ' }[kind] + n + ' of ' + list.length + '…', true); });
   const done = new Set(ok.map((m) => m.id));
+  // only a single Move to another lane's folder is a correction; it counts once the mailbox confirms it
+  if (kind === 'file') ok.forEach((m) => { if (m._corr) { m._logUndo = { prev: st.log[key(m.id)] || null }; logChoice(m, m._fk, logOrigin(m)); } m._corr = false; });
   if (kind === 'read') ok.forEach((m) => { m.read = true; });
   else { st.msgs = st.msgs.filter((m) => !done.has(m.id)); if (st.removed) done.forEach((id) => st.removed.add(id)); }
   const v = visible(); if (!v.some((m) => m.id === st.sel)) st.sel = v.length ? v[Math.min(Math.max(pos, 0), v.length - 1)].id : null;
@@ -779,9 +804,11 @@ function advanceIfEmpty() {
   return true;
 }
 function setCategory(m, cat, always) {
-  const before = m.t && m.t.cat;
+  const before = m.t && m.t.cat, origin = logOrigin(m);
   const apply = (x) => { x.t = Object.assign({}, x.t, { cat, needsReply: SENDS_REPLY.includes(cat), v: TRIAGE_V, manual: true, why: always ? 'Your rule: mail from ' + addrOf(x) + ' goes to ' + CATS[cat] + '.' : 'You put this in ' + CATS[cat] + '.' }); saveMsg(x); };
+  m.t = Object.assign({}, m.t, { orig: origin || { cat: null } });
   apply(m);
+  if (before !== cat) logChoice(m, cat, origin);
   let others = 0;
   if (always && addrOf(m)) {
     st.profile.senderRules = Object.assign({}, st.profile.senderRules, { [addrOf(m)]: cat }); saveProfile();
@@ -804,6 +831,10 @@ async function undoLast() {
   st.busy = true; render();
   const { ok, failed } = await runKind(u.items, u.kind, false, () => {});
   if (u.kind === 'read') ok.forEach((m) => { m.read = false; });
+  if (u.kind === 'file' && ok.some((m) => m._logUndo)) {
+    ok.forEach((m) => { if (!m._logUndo) return; const k = key(m.id), p = m._logUndo.prev; if (p) st.log[k] = p; else delete st.log[k]; delete m._logUndo; });
+    saveLog();
+  }
   else { st.msgs = st.msgs.concat(ok).sort((a, b) => String(b.received).localeCompare(String(a.received))); if (st.removed) ok.forEach((m) => st.removed.delete(m.id)); }
   if (ok.length) { st.sel = ok[0].id; st.celebrate = false; if (!visible().some((x) => x.id === st.sel)) st.cat = ok[0].t ? ok[0].t.cat : 'all'; }
   st.busy = false; render();
@@ -973,6 +1004,7 @@ function renderVoice() {
       ${p.traits.length ? '<div class="chips">' + p.traits.map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>' : ''}
       <div><button type="button" class="btn" data-act="learn" ${st.busy || !any || !st.ai ? 'disabled' : ''}>${p.learnedAt ? 'Learn again' : 'Learn from my sent mail'}</button></div>
       ${any ? '' : '<span class="note">Connect an inbox first.</span>'}</section>
+    ${lateCatchesHtml()}
     <section class="card"><h2 style="font-size:18px">Folders</h2>
       <span class="note">Emails are only moved to Needs reply, Receipt, Keep or Job when you click Move. Nothing is moved automatically.</span></section>
     <section class="card"><h2 style="font-size:18px">Safety</h2>
@@ -982,6 +1014,15 @@ function renderVoice() {
   $('#sig').addEventListener('input', (e) => { p.signature = e.target.value; saveProfile(); });
   $('#addProt').addEventListener('submit', (e) => { e.preventDefault(); const d = $('#newProt').value.trim().toLowerCase().replace(/^.*@/, '').replace(/^www\./, ''); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) return; st.profile.protectedSenders = [...new Set(protectedList().concat([d]))]; saveProfile(); renderVoice(); $('#newProt').focus(); });
   $('#addRule').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#newRule').value.trim(); if (!t) return; p.rules.push({ text: t.slice(0, 200), on: true }); saveProfile(); renderVoice(); $('#newRule').focus(); });
+}
+function lateCatchesHtml() {
+  const late = Object.values(st.log).filter((e) => isLate(e) && Date.now() - Date.parse(e.at) <= 28 * DAY).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const groups = Object.keys(CATS).map((k) => [k, late.filter((e) => e.app === k)]).filter(([, l]) => l.length);
+  const any = Object.keys(st.log).length > 0;
+  return `<section class="card"><h2 style="font-size:18px">Late catches</h2>
+      <span class="note">Mail you moved up yourself in the last 28 days, by the lane the app had put it in. A lane without late catches is no proof that it sorts well: mail you handled without changing its category leaves no trace.</span>
+      ${groups.length ? groups.map(([k, l]) => `<div><b>${esc(CATS[k])} · ${l.length}</b>${l.map((e) => `<div class="vr"><span>${esc(e.from)} · ${esc(e.subject)} → ${esc(CATS[e.to] || e.to)} · ${esc(e.age)} ${e.age === 1 ? 'day' : 'days'} old</span></div>`).join('')}</div>`).join('') : '<span>No late catches in the last 28 days.</span>'}
+      ${any ? '<div><button type="button" class="btn chip" data-act="wipelog">Clear correction log</button></div>' : ''}</section>`;
 }
 function renderHeader() {
   $('#sortBtn').disabled = st.sorting || !okAccts().length;
@@ -1007,6 +1048,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
+  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; saveLog(); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
@@ -1015,7 +1057,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.act === 'learn') learnStyle();
   else if (b.dataset.act === 'recheck') checkAll();
   else if (b.dataset.bulk === 'stale') { const o = oldOnes(st.cat, visible()); if (o && o.list.length) tidy(o.list, 'done'); }
-  else if (b.dataset.bulk === 'file') { const v = visible(), k = b.dataset.folder || st.cat; v.forEach((x) => { x._fk = k; }); tidy(v, 'file'); }
+  else if (b.dataset.bulk === 'file') { const v = visible(), k = b.dataset.folder || st.cat; v.forEach((x) => { x._fk = k; x._corr = false; }); tidy(v, 'file'); }
   else if (b.dataset.bulk) tidy(b.dataset.bulk === 'read' ? visible().filter((x) => !x.read) : visible(), b.dataset.bulk);
   else if (b.id === 'toastUndo') undoLast();
   else if (b.id === 'toastRetry' && st.retry) { const r = st.retry; st.retry = null; tidy(r.items.filter((x) => st.msgs.includes(x)), r.kind, false, true); }
@@ -1025,7 +1067,11 @@ document.addEventListener('click', (e) => {
   else if (!m) return;
   else if (b.dataset.setcat) setCategory(m, b.dataset.setcat, !!($('#alwaysSender') && $('#alwaysSender').checked));
   else if (b.dataset.act === 'again') rewrite(m, 'again');
-  else if (b.dataset.act === 'file') { m._fk = b.dataset.folder; const before = m.t && m.t.cat; tidy([m], 'file'); if (before && before !== m._fk) proposeRule(m, before, m._fk); }
+  else if (b.dataset.act === 'file') {
+    m._fk = b.dataset.folder; const before = m.t && m.t.cat;
+    // Urgent has no folder of its own: Needs reply is its suggested folder, not a correction
+    m._corr = !!before && before !== m._fk && !(before === 'urgent' && m._fk === 'reply');
+    tidy([m], 'file'); if (before && before !== m._fk) proposeRule(m, before, m._fk); }
   else if (['read', 'archive', 'done'].includes(b.dataset.act)) {
     const before = m.t && m.t.cat;
     tidy([m], b.dataset.act);
@@ -1096,6 +1142,11 @@ async function start() {
       const s = await Promise.race([db.doc(`data/users/${st.uid}/profile`).get(), new Promise((_, no) => setTimeout(no, 10000))]);
       if (s && s.exists) st.profile = Object.assign(structuredClone(DEFAULT_PROFILE), structuredClone(s.data()));
     } catch (e) { setStatus('Could not load your saved profile; using defaults.'); }
+    try {
+      const l = await st.db.doc(logPath()).get(), items = (l && l.exists && l.data().items) || {};
+      const keep = Object.fromEntries(Object.entries(items).filter(([, e]) => e && Date.now() - Date.parse(e.at) <= 180 * DAY));
+      st.log = keep; if (Object.keys(keep).length !== Object.keys(items).length) saveLog();
+    } catch (e) {}
   }
   $('#limit').value = String([20, 50, 100, 200].includes(+st.profile.limit) ? +st.profile.limit : 20);
   await checkAll();
