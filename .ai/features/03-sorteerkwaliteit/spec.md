@@ -1,7 +1,7 @@
 # Functionele specificatie: sorteerkwaliteit
 
 **Feature-map:** `.ai/features/03-sorteerkwaliteit/`
-**Status:** draft
+**Status:** accepted
 **Feature-slug:** sorteerkwaliteit
 **Aangemaakt:** 2026-12-10
 
@@ -39,21 +39,21 @@ Bron: `.ai/design/SPEC-leren.md` §2.2 en `.ai/design/REVIEW-SPEC-leren.md`.
   - een correctie die later door een regel is bevestigd;
   - een hoofdknop-treffer op een geopende mail.
 - Geen bulkacties en geen verwerkingskeuzes.
-- Per categorie maximaal 60 mails; totaal ongeveer 300 tot 500. De nieuwste 20% blijft apart als controle.
+- Per categorie maximaal 60 mails; totaal ongeveer 300 tot 500.
+- Voor beide scores tellen alle mails uit de meetset mee, behalve voorbeelden uit de huidige of de kandidaat-opdracht.
 - Mag-nooit-missen-set: de eigenaar markeert een mail met de knop Must never miss; doel 10 tot 30 mails.
 - Compare sorting onder Your voice: huidige en kandidaat-opdracht naast elkaar, met score per categorie, verwarringsmatrix en de 10 mails waar de kandidaat slechter is.
-- Onder 10 mails in een categorie toont de vergelijking "te weinig om te oordelen".
+- Tellen minder dan 10 mails in een categorie mee, dan toont de vergelijking "te weinig om te oordelen".
 - Publicatieregel:
   - overall minstens gelijk;
   - geen categorie meer dan 5 procentpunt achteruit;
   - Urgent en Needs reply niet vaker gemist;
-  - geen enkele fout op de mag-nooit-missen-set.
+  - geen enkele fout op de mag-nooit-missen-set. Alleen een lagere categorie dan de laatste door de eigenaar bevestigde keuze op het moment van vergelijken telt als fout.
 
 ### Niet in scope
 
 - Automatisch publiceren als een variant beter scoort — publiceren vraagt altijd goedkeuring van de eigenaar.
 - Een vergelijking buiten de app (bijv. in een ontwikkelsessie) — dan draait niet hetzelfde model als de app.
-- Maskeren van nummers in previews — technisch nog onbekend; volgt het besluit in OP-sorteerkwaliteit-A.
 
 ---
 
@@ -72,9 +72,9 @@ Bron: `.ai/design/SPEC-leren.md` §2.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 | Situatie | Functioneel gewenst gedrag |
 |----------|----------------------------|
 | Kandidaat mist één mag-nooit-missen-mail | De vergelijking faalt op de publicatieregel en toont die mail bovenaan. |
-| Minder dan 200 mails in de meetset | De app meldt dat de set te klein is en toont de resultaten als indicatie. |
+| Minder dan 200 mails tellen mee voor de score | De app meldt dat de set te klein is en toont de resultaten als indicatie. |
 | Claude-limiet bereikt tijdens de vergelijking | De vergelijking stopt, toont tot waar hij kwam, en levert geen oordeel over de publicatieregel. |
-| Eigenaar wist het keuzelogboek | Meetset en mag-nooit-missen-set zijn ook leeg. |
+| Eigenaar wist het keuzelogboek | De app wist ook de meetset en de mag-nooit-missen-set. Beide blijven bij automatisch opschonen behouden. |
 | Mail in de meetset is in de mailbox verwijderd | Blijft in de meetset; de vergelijking gebruikt de bewaarde gegevens. |
 | Eigenaar haalt een mail uit de mag-nooit-missen-set | Telt niet meer mee bij de volgende vergelijking. |
 
@@ -95,13 +95,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 ## 7. Impact op bestaande flows en data **[verplicht]**
 
 - **Raakt:** Your voice, de mailweergave (knop Must never miss), het publiceren van nieuwe versies.
-- **Blokkeert:** keuzelogboek en bevestigingen moeten eerst af zijn; minimaal 200 mails voor een betrouwbare vergelijking.
+- **Blokkeert:** keuzelogboek en bevestigingen moeten eerst af zijn; voor een betrouwbare vergelijking tellen minimaal 200 mails mee.
 - **Blokkeert-door:** elke latere wijziging aan de sorteeropdracht of correctie-voorbeelden gaat langs deze vergelijking; voorbeelden die mail lager of opzij zetten wachten hierop.
-- **Effect op bestaande data:** nieuwe gegevens in de privé-opslag (inclusief previews, zie OP-sorteerkwaliteit-A); bestaande data verandert niet.
+- **Effect op bestaande data:** de meetset bewaart per mail maximaal 600 tekens preview zonder maskering in de privé-opslag. Bestaande data verandert niet.
 - **Effect op bestaande gebruikers:** extra Claude-gebruik alleen bij een vergelijking (ongeveer 20 aanroepen per variant bij 500 mails).
-
----
-
-## 10. Open punten **[optioneel]**
-
-- **OP-sorteerkwaliteit-A** — Bewaren we de preview (maximaal 600 tekens) van mails in de meetset? Advies uit de review: ja, omdat termijnen en bedragen in de tekst staan; rekeningnummers en telefoonnummers zo mogelijk maskeren. Beslist: eigenaar.
