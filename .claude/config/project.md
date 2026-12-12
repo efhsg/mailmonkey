@@ -50,6 +50,11 @@ A PromptManager Loop runs the checks, the release and the protected paths in `.a
 its worktree hooks are in `.promptmanager/`. The release (`scripts/release.sh`) merges into
 `main` and pushes; publishing stays `/publish`.
 
+The Loop type "Spec review" reviews one spec before it is built, so a builder can start on what
+the owner intends. Review reports what stands in the way, Triage amends the spec, and the Loop
+sets its status to `accepted` and commits and pushes it to `main`. It works in a temporary copy
+and needs no contract, stack or hooks.
+
 ### Validate a spec
 
 `.claude/skills/validate-spec.md`.
