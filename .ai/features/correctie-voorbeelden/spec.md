@@ -25,7 +25,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 |-------|-----|-----------------|
 | Eigenaar | Corrigeert indelingen; ziet de sortering verbeteren | eigenaar |
 | Claude (sorteerder) | Deelt nieuwe mail in, met de voorbeelden als data | geen schrijfrecht; alleen invoer |
-| Inbox Manager (de app) | Kiest de voorbeelden uit het keuzelogboek | leest de eigen privé-opslag |
+| MailMonkey (de app) | Kiest de voorbeelden uit het keuzelogboek | leest de eigen privé-opslag |
 
 ---
 

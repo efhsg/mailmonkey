@@ -22,7 +22,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 | Actor | Rol | Toegang / recht |
 |-------|-----|-----------------|
 | Eigenaar | Beoordeelt voorstellen: Add of Not now | eigenaar |
-| Inbox Manager (de app) | Telt patronen, toetst drempels, rekent bewijs na | leest het eigen keuzelogboek |
+| MailMonkey (de app) | Telt patronen, toetst drempels, rekent bewijs na | leest het eigen keuzelogboek |
 | Claude | Kiest de regelvorm en schrijft de uitleg, op basis van tellingen | geen schrijfrecht; alleen invoer |
 
 ---

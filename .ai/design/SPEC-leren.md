@@ -1,4 +1,4 @@
-# Inbox Manager: leren van gedrag (specificatie)
+# MailMonkey: leren van gedrag (specificatie)
 
 **Status:** concept, versie 2: de punten met hoge prioriteit uit de review zijn verwerkt (zie "Wijzigingen na review" onderaan). Nog niets gebouwd.
 **Datum:** 10 december 2026

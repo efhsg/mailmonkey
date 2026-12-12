@@ -1,6 +1,6 @@
 ---
 name: publish
-description: Publish inbox-app/index.html as the owner's live Inbox Manager artifact
+description: Publish inbox-app/index.html as the owner's live MailMonkey artifact
 ---
 
 # Publish
@@ -13,7 +13,7 @@ artifact is lost. `/publish` is the owner's request to publish (`rules/publishin
 - It needs the artifacts tools, so it runs in a Claude desktop session on the host, not in a
   PromptManager run (`config/project.md` → Where work runs).
 - Steps and runtime limits: `.claude/config/publishing.md`.
-- Find the artifact by its title "Inbox Manager". Its slug stays out of the repository.
+- Find the artifact by its title "MailMonkey". Its slug stays out of the repository.
 
 **Done when** the owner has the new version id, or the conflict or error, and knows to reopen
-the Inbox Manager window.
+the MailMonkey window.

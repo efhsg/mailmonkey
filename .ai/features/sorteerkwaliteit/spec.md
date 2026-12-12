@@ -24,7 +24,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 | Actor | Rol | Toegang / recht |
 |-------|-----|-----------------|
 | Eigenaar | Wijst mag-nooit-missen-mails aan; start een vergelijking; keurt een variant goed | eigenaar |
-| Inbox Manager (de app) | Stelt de meetset samen, draait de vergelijking, toont het resultaat | leest en schrijft de eigen privé-opslag |
+| MailMonkey (de app) | Stelt de meetset samen, draait de vergelijking, toont het resultaat | leest en schrijft de eigen privé-opslag |
 | Claude (sorteerder) | Sorteert de meetset met de huidige en de kandidaat-opdracht | geen schrijfrecht; alleen invoer |
 
 ---

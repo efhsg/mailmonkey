@@ -71,7 +71,7 @@ Deel 2, levering:
 6. De eigenaar test de nagebootste app en accepteert.
 7. De release zet de wijziging op `main` en pusht.
 8. De Loop toont de levering met de nieuwe commit, de vorige als back-up en de melding dat publiceren nog nodig is.
-9. Na de Loop publiceert de eigenaar met `/publish` in een desktop-sessie en heropent het Inbox Manager-venster.
+9. Na de Loop publiceert de eigenaar met `/publish` in een desktop-sessie en heropent het MailMonkey-venster.
 
 ---
 

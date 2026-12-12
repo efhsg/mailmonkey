@@ -7,7 +7,7 @@ Why: `.claude/rules/publishing.md`.
 1. Read the live version (`get_artifact`) and publish `inbox-app/index.html` with that version as `base_version`.
 2. A version conflict means someone else changed the live page: read it, diff it against the local file and merge.
 3. A new tool or capability is declared first (`declare_capabilities`), then published.
-4. Tell the owner to close and reopen the Inbox Manager window.
+4. Tell the owner to close and reopen the MailMonkey window.
 
 ## Runtime limits
 

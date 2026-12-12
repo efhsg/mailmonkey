@@ -77,5 +77,5 @@ say "Back-up: previous main $backup; restore with git revert -m 1 $(short "$merg
 if [ -n "$(git diff --name-only "$backup" HEAD -- outlook-connector/)" ]; then
     say "The Outlook connector changed: update its installed copy yourself (.claude/config/publishing.md)."
 fi
-say "Publishing is still needed: run /publish in a Claude desktop session, then reopen the Inbox Manager window."
+say "Publishing is still needed: run /publish in a Claude desktop session, then reopen the MailMonkey window."
 end 0 "RELEASE GESLAAGD: $new is on main and pushed."

@@ -1,4 +1,4 @@
-# Inbox Manager: geparkeerde features
+# MailMonkey: geparkeerde features
 
 Backlog om later punt voor punt te beoordelen. Per punt: wat het is, waarom, of het kan met de huidige koppelingen, en een grove inschatting van het werk.
 
@@ -154,7 +154,7 @@ Bronnen staan onderaan. De meeste vergelijkingen komen van makers van zulke tool
 - **Besluit:**
 
 ### E4. Mobiel gebruik
-- **Wat:** Inbox Manager ook op telefoon.
+- **Wat:** MailMonkey ook op telefoon.
 - **Waarom:** mail lees je vaak onderweg.
 - **Kan het?** Gmail-deel: waarschijnlijk wel via claude.ai. Outlook-deel: nee, de lokale connector werkt alleen in de Claude desktop-app op deze computer. Zou een online gehoste connector vragen.
 - **Werk:** L

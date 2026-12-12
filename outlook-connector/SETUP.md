@@ -1,6 +1,6 @@
 # Outlook.com connector for Claude: setup
 
-A small local program (an MCP server) that lets Claude, and the Inbox Manager
+A small local program (an MCP server) that lets Claude, and the MailMonkey
 artifact, read your personal Outlook.com mail, save reply drafts, set categories
 and send drafts you approve. It talks to Microsoft Graph with your own Microsoft
 sign-in. The sign-in token stays on this computer
@@ -17,7 +17,7 @@ your mailbox. It's free.
    (If it says your account has no directory, sign up for a free Azure account
    first at <https://azure.microsoft.com/free>. App registrations cost nothing.)
 2. **App registrations → New registration**
-   - Name: `Inbox Manager (local)`
+   - Name: `MailMonkey (local)`
    - Supported account types: **Personal Microsoft accounts only**
    - Redirect URI: leave empty
    - Click **Register**.

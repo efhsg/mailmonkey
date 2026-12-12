@@ -24,7 +24,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 | Actor | Rol | Toegang / recht |
 |-------|-----|-----------------|
 | Eigenaar | Bekijkt de weekmetingen | eigenaar |
-| Inbox Manager (de app) | Telt en bewaart weektotalen | schrijft in de eigen privé-opslag |
+| MailMonkey (de app) | Telt en bewaart weektotalen | schrijft in de eigen privé-opslag |
 | Ontwikkelsessie | Leest weektotalen om verbeteringen voor te stellen | lezer, alleen getallen |
 
 ---

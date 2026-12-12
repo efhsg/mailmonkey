@@ -24,7 +24,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 | Actor | Rol | Toegang / recht |
 |-------|-----|-----------------|
 | Eigenaar | Klikt zoals altijd; wist het logboek | eigenaar |
-| Inbox Manager (de app) | Registreert bevestigingen en verwerkingskeuzes in het keuzelogboek | schrijft alleen in de eigen privé-opslag |
+| MailMonkey (de app) | Registreert bevestigingen en verwerkingskeuzes in het keuzelogboek | schrijft alleen in de eigen privé-opslag |
 
 ---
 
