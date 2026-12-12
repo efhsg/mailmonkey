@@ -401,10 +401,11 @@ function logChoice(m, to, o) {
 }
 // Besides corrections (no kind), the log keeps per-mail events: 'confirm' says the sort was right, 'handled' only says
 // what the owner did and never counts as a sort error. One entry per event, never the mail text or preview.
-function logEvent(m, kind, action) {
+// opened: taken at the owner's click, so opening the mail while the mailbox is still busy does not count.
+function logEvent(m, kind, action, opened) {
   const k = key(m.id) + '-' + action + '-' + Date.now().toString(36);
   logGone.delete(k);
-  st.log[k] = { kind, ref: key(m.id), lane: m.t && CATS[m.t.cat] ? m.t.cat : null, action, opened: !!m._opened, at: new Date().toISOString(), age: Math.floor(ageDays(m)),
+  st.log[k] = { kind, ref: key(m.id), lane: m.t && CATS[m.t.cat] ? m.t.cat : null, action, opened: !!opened, at: new Date().toISOString(), age: Math.floor(ageDays(m)),
     from: String(m.from.name || m.from.address || '').slice(0, 120), addr: String(m.from.address || '').slice(0, 200), subject: String(m.subject || '').slice(0, 120) };
   saveLog();
   return k;
@@ -413,7 +414,8 @@ function logEvent(m, kind, action) {
 function eventKind(m, action) {
   const lane = m.t && m.t.cat, o = logOrigin(m);
   if (!lane || !o || o.cat !== lane) return 'handled';
-  const hit = action === 'file' ? FOLDERS[lane] && m._fk === lane : action === 'done' ? ['fyi', 'news'].includes(lane) : action === 'send' ? HIGH.includes(lane) : false;
+  // Urgent has no folder of its own: a direct Move to Needs reply follows its sort
+  const hit = action === 'file' ? (FOLDERS[lane] && m._fk === lane) || (lane === 'urgent' && m._fk === 'reply') : action === 'done' ? ['fyi', 'news'].includes(lane) : action === 'send' ? HIGH.includes(lane) : false;
   return hit ? 'confirm' : 'handled';
 }
 const RANK = (c) => c === 'urgent' ? 0 : c === 'reply' ? 1 : 2;
@@ -629,13 +631,14 @@ function confirmSend(m) {
 }
 async function doSend(m) {
   if (st.busy || /\[TODO/i.test(m.draft)) return;
+  const opened = !!m._opened;
   if (!(await confirmSend(m))) return;
   st.busy = true; render();
   try {
     if (!m.draftId || m.draftSaved !== m.draft) await saveDraft(m);
     await ACCTS[m.acct].send(m);
     m.sent = true; saveMsg(m); st.rowNote[m.id] = 'ok:Sent.';
-    logEvent(m, eventKind(m, 'send'), 'send');
+    logEvent(m, eventKind(m, 'send'), 'send', opened);
   } catch (e) { st.rowNote[m.id] = (mcpProblem(e, ACCTS[m.acct]).text || 'Could not send.') + ' Check your ' + ACCTS[m.acct].label + ' drafts and sent mail before trying again.'; }
   finally { st.busy = false; render(); }
 }
@@ -814,7 +817,7 @@ async function tidy(list, kind, auto, merge) {
   const done = new Set(ok.map((m) => m.id));
   // only a single Move to another lane's folder is a correction; it counts once the mailbox confirms it
   // a single-mail action that is not a correction leaves a confirmation or processing choice; bulk actions leave nothing
-  ok.forEach((m) => { if (m._ev && !(kind === 'file' && m._corr)) m._evUndo = logEvent(m, eventKind(m, kind), kind); delete m._ev; });
+  ok.forEach((m) => { if (m._ev && !(kind === 'file' && m._corr)) m._evUndo = logEvent(m, eventKind(m, kind), kind, m._ev.opened); delete m._ev; });
   if (kind === 'file') ok.forEach((m) => { if (m._corr) { m._logUndo = { prev: st.log[key(m.id)] || null, known: !!st.logOk }; logChoice(m, m._fk, logOrigin(m)); } m._corr = false; });
   if (kind === 'read') ok.forEach((m) => { m.read = true; });
   else { st.msgs = st.msgs.filter((m) => !done.has(m.id)); if (st.removed) done.forEach((id) => st.removed.add(id)); }
@@ -1124,10 +1127,10 @@ document.addEventListener('click', (e) => {
     m._fk = b.dataset.folder; const before = m.t && m.t.cat;
     // Urgent has no folder of its own: Needs reply is its suggested folder, not a correction
     m._corr = !!before && before !== m._fk && !(before === 'urgent' && m._fk === 'reply');
-    m._ev = true; tidy([m], 'file'); if (before && before !== m._fk) proposeRule(m, before, m._fk); }
+    m._ev = { opened: !!m._opened }; tidy([m], 'file'); if (before && before !== m._fk) proposeRule(m, before, m._fk); }
   else if (['read', 'archive', 'done'].includes(b.dataset.act)) {
     const before = m.t && m.t.cat;
-    m._ev = true; tidy([m], b.dataset.act);
+    m._ev = { opened: !!m._opened }; tidy([m], b.dataset.act);
     // archiving is a processing choice, not a correction: at most an age-based clean-up idea
     if (b.dataset.act !== 'read' && before) proposeRule(m, before, before, true);
   }
