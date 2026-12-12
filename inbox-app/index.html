@@ -399,6 +399,23 @@ function logChoice(m, to, o) {
   }
   saveLog();
 }
+// Besides corrections (no kind), the log keeps per-mail events: 'confirm' says the sort was right, 'handled' only says
+// what the owner did and never counts as a sort error. One entry per event, never the mail text or preview.
+function logEvent(m, kind, action) {
+  const k = key(m.id) + '-' + action + '-' + Date.now().toString(36);
+  logGone.delete(k);
+  st.log[k] = { kind, ref: key(m.id), lane: m.t && CATS[m.t.cat] ? m.t.cat : null, action, opened: !!m._opened, at: new Date().toISOString(), age: Math.floor(ageDays(m)),
+    from: String(m.from.name || m.from.address || '').slice(0, 120), addr: String(m.from.address || '').slice(0, 200), subject: String(m.subject || '').slice(0, 120) };
+  saveLog();
+  return k;
+}
+// A confirmation needs the app's own lane (a correction decides the category) and the action that lane suggests.
+function eventKind(m, action) {
+  const lane = m.t && m.t.cat, o = logOrigin(m);
+  if (!lane || !o || o.cat !== lane) return 'handled';
+  const hit = action === 'file' ? FOLDERS[lane] && m._fk === lane : action === 'done' ? ['fyi', 'news'].includes(lane) : action === 'send' ? HIGH.includes(lane) : false;
+  return hit ? 'confirm' : 'handled';
+}
 const RANK = (c) => c === 'urgent' ? 0 : c === 'reply' ? 1 : 2;
 // A late catch: mail the owner had to move up to Urgent or Needs reply, or to Receipt from a lane nobody watches.
 const isLate = (e) => (HIGH.includes(e.to) && RANK(e.to) < RANK(e.app)) || (e.to === 'receipt' && ['other', 'fyi', 'news'].includes(e.app));
@@ -618,6 +635,7 @@ async function doSend(m) {
     if (!m.draftId || m.draftSaved !== m.draft) await saveDraft(m);
     await ACCTS[m.acct].send(m);
     m.sent = true; saveMsg(m); st.rowNote[m.id] = 'ok:Sent.';
+    logEvent(m, eventKind(m, 'send'), 'send');
   } catch (e) { st.rowNote[m.id] = (mcpProblem(e, ACCTS[m.acct]).text || 'Could not send.') + ' Check your ' + ACCTS[m.acct].label + ' drafts and sent mail before trying again.'; }
   finally { st.busy = false; render(); }
 }
@@ -790,10 +808,13 @@ async function tidy(list, kind, auto, merge) {
   const pos = visible().findIndex((m) => m.id === st.sel);
   if (kind === 'done') list.forEach((m) => { m._wasRead = !!m.read; });
   if (kind === 'file') list.forEach((m) => { delete m._logUndo; });
+  list.forEach((m) => { delete m._evUndo; });
   const { ok, failed } = await runKind(list, kind, true,
     (n) => { if (list.length > 1) setStatus({ read: 'Marking as read ', archive: 'Archiving ', file: 'Moving ', done: 'Marking as read and archiving ' }[kind] + n + ' of ' + list.length + '…', true); });
   const done = new Set(ok.map((m) => m.id));
   // only a single Move to another lane's folder is a correction; it counts once the mailbox confirms it
+  // a single-mail action that is not a correction leaves a confirmation or processing choice; bulk actions leave nothing
+  ok.forEach((m) => { if (m._ev && !(kind === 'file' && m._corr)) m._evUndo = logEvent(m, eventKind(m, kind), kind); delete m._ev; });
   if (kind === 'file') ok.forEach((m) => { if (m._corr) { m._logUndo = { prev: st.log[key(m.id)] || null, known: !!st.logOk }; logChoice(m, m._fk, logOrigin(m)); } m._corr = false; });
   if (kind === 'read') ok.forEach((m) => { m.read = true; });
   else { st.msgs = st.msgs.filter((m) => !done.has(m.id)); if (st.removed) done.forEach((id) => st.removed.add(id)); }
@@ -855,6 +876,7 @@ async function undoLast() {
   const { ok, failed } = await runKind(u.items, u.kind, false, () => {});
   if (u.kind === 'read') ok.forEach((m) => { m.read = false; });
   else { st.msgs = st.msgs.concat(ok).sort((a, b) => String(b.received).localeCompare(String(a.received))); if (st.removed) ok.forEach((m) => st.removed.delete(m.id)); }
+  if (ok.some((m) => m._evUndo)) { ok.forEach((m) => { if (m._evUndo) { delete st.log[m._evUndo]; logGone.add(m._evUndo); delete m._evUndo; } }); saveLog(); }
   if (u.kind === 'file' && ok.some((m) => m._logUndo)) {
     ok.forEach((m) => { if (!m._logUndo) return; const k = key(m.id), u = m._logUndo;
       // a Move made before the stored log was read: its earlier correction is the stored one
@@ -1043,7 +1065,7 @@ function renderVoice() {
   $('#addRule').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#newRule').value.trim(); if (!t) return; p.rules.push({ text: t.slice(0, 200), on: true }); saveProfile(); renderVoice(); $('#newRule').focus(); });
 }
 function lateCatchesHtml() {
-  const late = Object.values(st.log).filter((e) => isLate(e) && Date.now() - Date.parse(e.at) <= 28 * DAY).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const late = Object.values(st.log).filter((e) => !e.kind && isLate(e) && Date.now() - Date.parse(e.at) <= 28 * DAY).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const groups = Object.keys(CATS).map((k) => [k, late.filter((e) => e.app === k)]).filter(([, l]) => l.length);
   const any = Object.keys(st.log).length > 0 || !st.logOk;
   if (!st.logOk) loadLog().then((ok) => { if (ok && location.hash === '#voice') renderVoice(); });
@@ -1068,16 +1090,18 @@ function render() {
 document.addEventListener('click', (e) => {
   document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target) || e.target.closest('.menu-list button')) d.removeAttribute('open'); });
   if (e.target.closest('.menu-list label')) return;
-  const b = e.target.closest('button'); if (!b) return;
-  const m = st.msgs.find((x) => x.id === st.sel);
+  const b = e.target.closest('button'), m = st.msgs.find((x) => x.id === st.sel);
+  // opened: the owner picked it in the list, asked for the full message or opened it in the mailbox from here
+  if (m && e.target.closest('#reader header a[target=_blank]')) m._opened = true;
+  if (!b) return;
   if (b.dataset.acct) { st.acct = b.dataset.acct; st.cat = 'all'; const v = visible(); if (!v.some((x) => x.id === st.sel)) st.sel = v[0] && v[0].id; location.hash = '#inbox'; render(); }
   else if (b.dataset.cat) { st.cat = b.dataset.cat; const v = visible(); if (!v.some((x) => x.id === st.sel)) st.sel = v[0] && v[0].id; render(); }
   else if (b.dataset.view) { location.hash = '#voice'; }
-  else if (b.dataset.id) { st.sel = b.dataset.id; render(); if (window.innerWidth < 900) $('#reader').scrollIntoView({ behavior: 'smooth' }); }
+  else if (b.dataset.id) { st.sel = b.dataset.id; const p = st.msgs.find((x) => x.id === st.sel); if (p) p._opened = true; render(); if (window.innerWidth < 900) $('#reader').scrollIntoView({ behavior: 'smooth' }); }
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
-  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null; if (undo) undo.items.forEach((x) => { delete x._logUndo; }); saveLog(); renderVoice(); });
+  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction and handled-mail record the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null; if (undo) undo.items.forEach((x) => { delete x._logUndo; delete x._evUndo; }); saveLog(); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
@@ -1085,9 +1109,9 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.del) { st.profile.rules.splice(+b.dataset.del, 1); saveProfile(); renderVoice(); }
   else if (b.dataset.act === 'learn') learnStyle();
   else if (b.dataset.act === 'recheck') checkAll();
-  else if (b.dataset.bulk === 'stale') { const o = oldOnes(st.cat, visible()); if (o && o.list.length) tidy(o.list, 'done'); }
-  else if (b.dataset.bulk === 'file') { const v = visible(), k = b.dataset.folder || st.cat; v.forEach((x) => { x._fk = k; x._corr = false; }); tidy(v, 'file'); }
-  else if (b.dataset.bulk) tidy(b.dataset.bulk === 'read' ? visible().filter((x) => !x.read) : visible(), b.dataset.bulk);
+  else if (b.dataset.bulk === 'stale') { const o = oldOnes(st.cat, visible()); if (o && o.list.length) { o.list.forEach((x) => { delete x._ev; }); tidy(o.list, 'done'); } }
+  else if (b.dataset.bulk === 'file') { const v = visible(), k = b.dataset.folder || st.cat; v.forEach((x) => { x._fk = k; x._corr = false; delete x._ev; }); tidy(v, 'file'); }
+  else if (b.dataset.bulk) { const v = b.dataset.bulk === 'read' ? visible().filter((x) => !x.read) : visible(); v.forEach((x) => { delete x._ev; }); tidy(v, b.dataset.bulk); }
   else if (b.id === 'toastUndo') undoLast();
   else if (b.id === 'toastRetry' && st.retry) { const r = st.retry; st.retry = null; tidy(r.items.filter((x) => st.msgs.includes(x)), r.kind, false, true); }
   else if (b.dataset.act === 'apply') applyPending(true);
@@ -1100,10 +1124,10 @@ document.addEventListener('click', (e) => {
     m._fk = b.dataset.folder; const before = m.t && m.t.cat;
     // Urgent has no folder of its own: Needs reply is its suggested folder, not a correction
     m._corr = !!before && before !== m._fk && !(before === 'urgent' && m._fk === 'reply');
-    tidy([m], 'file'); if (before && before !== m._fk) proposeRule(m, before, m._fk); }
+    m._ev = true; tidy([m], 'file'); if (before && before !== m._fk) proposeRule(m, before, m._fk); }
   else if (['read', 'archive', 'done'].includes(b.dataset.act)) {
     const before = m.t && m.t.cat;
-    tidy([m], b.dataset.act);
+    m._ev = true; tidy([m], b.dataset.act);
     // archiving is a processing choice, not a correction: at most an age-based clean-up idea
     if (b.dataset.act !== 'read' && before) proposeRule(m, before, before, true);
   }
@@ -1111,7 +1135,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.act === 'save') doSave(m);
   else if (b.dataset.act === 'send') doSend(m);
   else if (b.dataset.act === 'discard') { m.draft = ''; if (m.t) m.t.needsReply = false; saveMsg(m); render(); }
-  else if (b.dataset.act === 'full') { fullBody(m).then(render, (er) => { st.rowNote[m.id] = mcpProblem(er, ACCTS[m.acct]).text; render(); }); }
+  else if (b.dataset.act === 'full') { m._opened = true; fullBody(m).then(render, (er) => { st.rowNote[m.id] = mcpProblem(er, ACCTS[m.acct]).text; render(); }); }
 });
 $('#sortBtn').addEventListener('click', sortNow);
 $('#limit').addEventListener('change', (e) => { st.profile.limit = +e.target.value; saveProfile(); setStatus('Next Sort now fetches up to ' + e.target.value + ' unread emails per inbox.'); });
