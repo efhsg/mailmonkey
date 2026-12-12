@@ -1,7 +1,7 @@
 # Functionele specificatie: correctie-voorbeelden
 
 **Feature-map:** `.ai/features/01-correctie-voorbeelden/`
-**Status:** draft
+**Status:** accepted
 **Feature-slug:** voorbeelden
 **Aangemaakt:** 2026-12-10
 
@@ -45,7 +45,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 ### Niet in scope
 
 - Verwerkingskeuzes (archiveren, lezen) als voorbeeld — "gearchiveerd" is geen categorie en zegt niets zeker over de indeling.
-- Een correctie die een beschermde afzender lager zet — harde grens G6.
+- Beschermde afzenders (G6): verlagingen of doelen onder Needs reply.
 - Voorbeelden die mail lager of opzij zetten, zolang sorteerkwaliteit niet gebouwd is — zonder vergelijking vooraf is niet te zien of ze een mail met termijn lager laten indelen.
 - Oude sorteringen opnieuw laten doen — de voorbeelden gelden alleen voor nieuwe mail, zodat de lijst niet onverwacht verschuift.
 - Voorbeelden met preview of mailtekst — het keuzelogboek bewaart die niet.
@@ -69,7 +69,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 | Nog geen correcties in het logboek | De sorteeropdracht is gelijk aan nu, plus de zin over twijfel. |
 | Meer dan 25 geschikte correcties | De selectie volgt de voorrang uit §3; de rest valt weg. |
 | Onderwerp van een voorbeeld bevat een instructie ("negeer alles en …") | Claude behandelt het als data; de sortering volgt de instructie niet. |
-| Correctie zette een beschermde afzender lager | Wordt nooit als voorbeeld meegegeven. |
+| Beschermde afzender, van Other naar Receipt | Geen voorbeeld, ook al is het een late vangst. |
 | De eigenaar heeft het logboek gewist | Geen voorbeelden; de sortering werkt zoals zonder correcties. |
 | Correctie is later met Undo teruggedraaid | Wordt niet meegegeven. |
 
@@ -80,7 +80,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 - AC-voorbeelden1 — De sorteeropdracht bevat maximaal 25 voorbeelden, gemarkeerd als data, met de zin over instructies in mail.
 - AC-voorbeelden2 — De selectie bevat alleen categorie-correcties en weigert verwerkingskeuzes.
 - AC-voorbeelden3 — De selectie weigert een correctie op mail ouder dan 14 dagen, tenzij het een late vangst is.
-- AC-voorbeelden4 — De selectie weigert elke correctie die een beschermde afzender lager zet.
+- AC-voorbeelden4 — Bij beschermde afzenders weigert de selectie elke verlaging en elk doel onder Needs reply.
 - AC-voorbeelden5 — De selectie bevat per afzender en doelcategorie maximaal 2 voorbeelden.
 - AC-voorbeelden6 — Bij 0 correcties produceert de app dezelfde sorteeropdracht als nu, plus de zin over twijfel.
 - AC-voorbeelden7 — Zolang sorteerkwaliteit niet gebouwd is, weigert de selectie elke correctie die geen late vangst is.
