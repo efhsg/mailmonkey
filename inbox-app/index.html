@@ -1039,14 +1039,15 @@ function cmpScore(c) {
   const right = (side, l) => l.filter((x) => c.got[side][x.ref] === x.e.cat).length;
   const pct = (n, of) => of ? Math.round(1000 * n / of) / 10 : 0;
   const lanes = Object.keys(CATS).map((k) => { const l = scored.filter((x) => x.e.cat === k);
-    return { k, n: l.length, cur: pct(right('cur', l), l.length), cand: pct(right('cand', l), l.length),
+    return { k, n: l.length, cur: pct(right('cur', l), l.length), cand: pct(right('cand', l), l.length), ok: { cur: right('cur', l), cand: right('cand', l) },
       miss: HIGH.includes(k) ? Object.fromEntries(sides.map((s) => [s, l.filter((x) => missed(k, c.got[s][x.ref])).length])) : null }; });
   const overall = Object.fromEntries(sides.map((s) => [s, pct(right(s, scored), scored.length)]));
   const nmFail = nm.filter((x) => missed(x.e.cat, c.got.cand[x.ref]));
   const reasons = [];
   if (nmFail.length) reasons.push(nmFail.length + ' must-never-miss email' + (nmFail.length > 1 ? 's are' : ' is') + ' sorted lower.');
   if (overall.cand < overall.cur) reasons.push('Overall it scores lower: ' + overall.cand + '% against ' + overall.cur + '%.');
-  lanes.forEach((r) => { if (r.n >= 10 && r.cur - r.cand > 5) reasons.push(CATS[r.k] + ' drops ' + Math.round(r.cur - r.cand) + ' percentage points.'); });
+  // the 5-point limit holds for every category; below 10 emails the table still says too few to judge
+  lanes.forEach((r) => { if (r.n && r.cur - r.cand > 5) reasons.push(CATS[r.k] + ' drops ' + Math.round(r.cur - r.cand) + ' percentage points (' + r.ok.cand + ' of ' + r.n + ' right instead of ' + r.ok.cur + (r.n < 10 ? '; too few to judge the score, but no category may drop' : '') + ').'); });
   lanes.forEach((r) => { if (r.miss && r.miss.cand > r.miss.cur) reasons.push(CATS[r.k] + ' is missed ' + r.miss.cand + ' times instead of ' + r.miss.cur + '.'); });
   const sev = (x) => missed(x.e.cat, c.got.cand[x.ref]) ? 0 : 1;
   const worse = nmFail.concat(scored.filter((x) => !nmFail.includes(x) && c.got.cur[x.ref] === x.e.cat && c.got.cand[x.ref] !== x.e.cat).sort((a, b) => sev(a) - sev(b))).slice(0, 10);
@@ -1253,7 +1254,7 @@ function cmpResultHtml(c) {
     : `<div class="note bad" role="status">The candidate fails the publication rule:<ul style="margin:4px 0 0;padding-left:20px">${c.reasons.map((r) => '<li>' + esc(r) + '</li>').join('')}</ul></div>`;
   if (c.scored < 200) h += `<span class="note warn">Only ${c.scored} ${c.scored === 1 ? 'email counts' : 'emails count'} for the scores, fewer than 200: the set is too small, so read the results as an indication${c.stopped ? '' : ' and the candidate cannot become the standard yet'}.</span>`;
   const worse = c.worse.map((x) => `<tr><td>${c.nmFail.includes(x) ? '<b>Must never miss</b> · ' : ''}${esc(x.e.from)} · ${esc(x.e.subject)}</td><td>${esc(CATS[x.e.cat])}</td><td>${esc(name(c.got.cur[x.ref]))}</td><td>${esc(name(c.got.cand[x.ref]))}</td></tr>`).join('');
-  const pc = (r, s) => r.n < 10 ? '<span class="note">Too few to judge</span>' : r[s] + '%';
+  const pc = (r, s) => r.n < 10 ? `<span class="note">Too few to judge${r.n ? ' (' + r.ok[s] + ' of ' + r.n + ' right)' : ''}</span>` : r[s] + '%';
   h += `<div class="scroll"><table class="grid"><tr><th>Category</th><th>Emails</th><th>Standard</th><th>Candidate</th></tr>
       ${c.lanes.map((r) => `<tr><td>${esc(CATS[r.k])}</td><td>${r.n}</td><td>${pc(r, 'cur')}${r.miss ? ' · ' + r.miss.cur + ' missed' : ''}</td><td>${pc(r, 'cand')}${r.miss ? ' · ' + r.miss.cand + ' missed' : ''}</td></tr>`).join('')}
       <tr><th>Overall</th><th>${c.scored}</th><th>${c.overall.cur}%</th><th>${c.overall.cand}%</th></tr></table></div>`;
