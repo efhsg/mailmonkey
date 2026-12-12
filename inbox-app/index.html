@@ -469,12 +469,15 @@ function ruleFor(m) {
 // Recent category corrections shown to Claude as examples for one batch. Until sort quality exists only late catches
 // qualify: they can at most put an extra mail in a higher lane, never a mail with a deadline lower.
 function sortExamples(batch) {
-  const inBatch = new Set(batch.map(addrOf)), per = {};
+  const inBatch = new Set(batch.map(addrOf)), per = {}, mail = new Map(st.msgs.concat(batch).map((m) => [key(m.id), m]));
   return Object.values(st.log).filter((e) => {
     if (!e || e.kind || !CATS[e.app] || !CATS[e.to] || e.to === e.app) return false;
     if (!isLate(e)) return false; // also covers the 14-day limit, which only lets late catches through for older mail
-    const m = { from: { address: e.addr || '' }, subject: e.subject || '' };
+    // The log keeps 120 subject characters: use the mail itself when it is still here, else assume a cut-off
+    // subject may hold a subject-word rule's word, so a rule never gets doubled by an example.
+    const m = mail.get(e.ref) || { from: { address: e.addr || '' }, subject: e.subject || '' };
     if (isProtected(m) && (!HIGH.includes(e.to) || RANK(e.to) > RANK(e.app))) return false;
+    if (!mail.has(e.ref) && m.subject.length >= 120 && (st.profile.matchRules || []).some((r) => CATS[r.cat] && senderHit(r.from, m))) return false;
     return !ruleFor(m);
   }).sort((a, b) => (inBatch.has(String(b.addr || '').toLowerCase()) - inBatch.has(String(a.addr || '').toLowerCase())) || String(b.at).localeCompare(String(a.at)))
     .filter((e) => { const k = String(e.addr || '').toLowerCase() + '>' + e.to; per[k] = (per[k] || 0) + 1; return per[k] <= 2; })
