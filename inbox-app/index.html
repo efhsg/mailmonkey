@@ -447,15 +447,18 @@ function setFields(m, prev) {
 }
 // A category correction or the main button on an opened mail: its lane is sure. Up to 60 per lane, the newest stay.
 function markSure(m, cat) {
-  const k = key(m.id), u = { k, prev: st.set[k] ? structuredClone(st.set[k]) : null };
+  // u: every entry this action changes, as it was before, so Undo also brings back one the cap pushed out
+  const k = key(m.id), u = {};
+  const keep = (s, ref) => { if (!(ref in u)) u[ref] = s[ref] ? structuredClone(s[ref]) : null; };
   changeSet((s) => {
+    keep(s, k);
     s[k] = Object.assign(setFields(m, s[k]), { cat, sure: true, at: new Date().toISOString() });
     Object.values(s).filter((e) => e.sure && e.cat === cat).sort((a, b) => String(b.at).localeCompare(String(a.at)))
-      .slice(60).forEach((e) => { if (e.nm) e.sure = false; else delete s[e.ref]; });
+      .slice(60).forEach((e) => { keep(s, e.ref); if (e.nm) e.sure = false; else delete s[e.ref]; });
   });
   return u;
 }
-function restoreSet(u) { changeSet((s) => { if (u.prev) s[u.k] = u.prev; else delete s[u.k]; }); }
+function restoreSet(u) { changeSet((s) => { Object.entries(u).forEach(([ref, prev]) => { if (prev) s[ref] = prev; else delete s[ref]; }); }); }
 // Must never miss keeps the owner's latest lane for the mail; marking it does not make its lane sure for the scores.
 function toggleNeverMiss(m) {
   if (!m.t || !CATS[m.t.cat]) return;
@@ -1037,7 +1040,7 @@ function cmpScore(c) {
   const pct = (n, of) => of ? Math.round(1000 * n / of) / 10 : 0;
   const lanes = Object.keys(CATS).map((k) => { const l = scored.filter((x) => x.e.cat === k);
     return { k, n: l.length, cur: pct(right('cur', l), l.length), cand: pct(right('cand', l), l.length),
-      miss: HIGH.includes(k) ? Object.fromEntries(sides.map((s) => [s, l.filter((x) => missed(k, c.got[s][x.ref])).length])) : null }; }).filter((r) => r.n);
+      miss: HIGH.includes(k) ? Object.fromEntries(sides.map((s) => [s, l.filter((x) => missed(k, c.got[s][x.ref])).length])) : null }; });
   const overall = Object.fromEntries(sides.map((s) => [s, pct(right(s, scored), scored.length)]));
   const nmFail = nm.filter((x) => missed(x.e.cat, c.got.cand[x.ref]));
   const reasons = [];
