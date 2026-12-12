@@ -15,9 +15,13 @@
       return { pass: afterSort === 0 && m().writes.length > before, detail: `writes after sort ${afterSort}, after click +${m().writes.length - before}` };
     }],
     ['5', 'Undo restores the last action', async () => {
+      // Undo also takes back the confirmation or processing choice the action logged
+      const events = (kind, re) => { const p = Object.keys(m().state.store).find((k) => k.endsWith('/corrections')); return p ? Object.values(m().state.store[p].items || {}).filter((e) => e.kind === kind && re.test(e.subject)).length : 0; };
+      const confirmed = events('confirm', /This week in tech/);
       const undo = [...document.querySelectorAll('#toast button')].find((b) => /Undo/.test(b.textContent));
       if (!undo) return { pass: false, detail: 'no Undo button after the action' };
       undo.click(); await m().wait(500);
+      const confirmedAfter = events('confirm', /This week in tech/);
       const last = (m().writes.at(-1).input.updates || [])[0] || {};
       const back = [...document.querySelectorAll('.row')].some((r) => /This week in tech/.test(r.textContent));
       // Undo of a Move to another lane's folder also takes back the category correction it logged
@@ -32,11 +36,14 @@
       await m().lane('all'); const movedBack = rows(/Weekend deals/);
       // Undo of Mark as read keeps the mail in the list exactly once
       await m().open(/Weekend deals/); await m().act('read', 500);
+      const handled = events('handled', /Weekend deals/);
       const undo3 = [...document.querySelectorAll('#toast button')].find((b) => /Undo/.test(b.textContent) && !b.hidden);
       if (undo3) { undo3.click(); await m().wait(500); }
-      await m().lane('all'); const readOnce = rows(/Weekend deals/);
-      return { pass: last.folder === 'inbox' && back && moved === 1 && after === 0 && movedBack === 1 && readOnce === 1,
-        detail: `reverse write ${JSON.stringify(last)}, row back ${back}, correction after Move ${moved}, after Undo ${after}, rows after Move undo ${movedBack}, after Read undo ${readOnce}` };
+      await m().lane('all'); const readOnce = rows(/Weekend deals/), handledAfter = events('handled', /Weekend deals/);
+      return { pass: last.folder === 'inbox' && back && moved === 1 && after === 0 && movedBack === 1 && readOnce === 1
+          && confirmed === 1 && confirmedAfter === 0 && handled === 1 && handledAfter === 0,
+        detail: `reverse write ${JSON.stringify(last)}, row back ${back}, correction after Move ${moved}, after Undo ${after}, rows after Move undo ${movedBack}, after Read undo ${readOnce}, `
+          + `confirmation ${confirmed}→${confirmedAfter}, processing choice ${handled}→${handledAfter}` };
     }],
     ['3', 'Learning never sorts a protected sender down', async () => {
       await m().lane('fyi'); await m().open(/Controleer/);
