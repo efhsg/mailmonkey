@@ -1,7 +1,7 @@
 # Functionele specificatie: bevestigingen
 
 **Feature-map:** `.ai/features/02-bevestigingen/`
-**Status:** draft
+**Status:** accepted
 **Feature-slug:** bevestig
 **Aangemaakt:** 2026-12-10
 
@@ -32,9 +32,9 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 
 ### In scope
 
-- Bevestiging: Move naar de voorgestelde map, Read & archive als hoofdknop in FYI of Newsletter, en een verstuurd antwoord.
-- Verwerkingskeuze: Read & archive, Archive of Mark as read in elke andere situatie.
-- Per gebeurtenis: tijd, verwijzing naar de mail, afzender, onderwerp (maximaal 120 tekens), leeftijd van de mail, de lane, de actie, de soort (bevestiging of verwerkingskeuze), en of de eigenaar de mail vóór de actie had geopend.
+- Bevestigingen en verwerkingskeuzes volgens AC-bevestig1 en AC-bevestig2.
+- Per gebeurtenis: tijd, mailverwijzing, afzender, onderwerp (maximaal 120 tekens), leeftijd van de mail, lane, actie, soort en of de mail geopend was.
+- Een mail telt alleen als geopend als de eigenaar vóór de actie de mail zelf in de lijst selecteerde, op ‘Show full message’ klikte of de mail vanuit de app in Gmail of Outlook.com opende.
 - Undo maakt de bijbehorende gebeurtenis ongeldig.
 - Wissen, bewaartermijn en het verbod op mailtekst van het keuzelogboek gelden ook hiervoor.
 
@@ -70,8 +70,8 @@ Bron: `.ai/design/SPEC-leren.md` §1.1 en de review `.ai/design/REVIEW-SPEC-lere
 
 ## 6. Acceptatiecriteria **[verplicht]**
 
-- AC-bevestig1 — Move naar de voorgestelde map, Read & archive als hoofdknop in FYI of Newsletter, of versturen registreert één bevestiging.
-- AC-bevestig2 — Read & archive, Archive of Mark as read in elke andere situatie registreert één verwerkingskeuze, nooit een fout van de indeling.
+- AC-bevestig1 — De app registreert één bevestiging bij Move naar de voorgestelde map, Read & archive als hoofdknop in FYI of Newsletter of een verstuurd antwoord in Urgent of Needs reply.
+- AC-bevestig2 — In alle overige situaties registreert de app bij Read & archive, Archive, Mark as read of een verstuurd antwoord één verwerkingskeuze, nooit een fout van de indeling.
 - AC-bevestig3 — Een bulkactie of een mislukte actie registreert niets.
 - AC-bevestig4 — Een gebeurtenis bevat geen mailtekst of preview, en vermeldt of de mail geopend was.
 - AC-bevestig5 — Undo levert een logboek waarin de bijbehorende gebeurtenis niet meer meetelt.
