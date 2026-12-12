@@ -1,6 +1,6 @@
 # Functionele specificatie: bevestigingen
 
-**Feature-map:** `.ai/features/02-bevestigingen/`
+**Feature-map:** `.ai/features/.archive/02-bevestigingen/`
 **Status:** accepted
 **Feature-slug:** bevestig
 **Aangemaakt:** 2026-12-10
