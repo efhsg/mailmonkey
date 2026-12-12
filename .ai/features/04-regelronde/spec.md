@@ -1,7 +1,7 @@
 # Functionele specificatie: regelronde
 
 **Feature-map:** `.ai/features/04-regelronde/`
-**Status:** draft
+**Status:** accepted
 **Feature-slug:** regelronde
 **Aangemaakt:** 2026-12-10
 
@@ -33,10 +33,9 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 - Start bij het openen van de app als de vorige ronde 7 dagen of langer geleden is en er minstens 30 nieuwe gebeurtenissen in het keuzelogboek zijn (correcties, bevestigingen en verwerkingskeuzes).
 - De app telt zelf per afzender, per domein en per afzender plus onderwerpwoord welke uitkomst volgde, en bij welke leeftijd.
-- Drempels per richting:
-  - late vangsten (keuzelogboek §3): minstens 4 keer, minstens 80% gelijk;
-  - mail lager zetten: minstens 6 keer, geen enkele uitzondering, nooit voor beschermde afzenders;
-  - overige: minstens 4 keer, minstens 80% gelijk.
+- Mail lager zetten: minstens 6 keer zonder uitzondering.
+- Alle andere richtingen in het weekoverzicht, ook late vangsten (keuzelogboek §3): minstens 4 keer, minstens 80% gelijk.
+- Beschermde afzenders: altijd AC-regelronde3.
 - Alleen categorie-correcties leveren een indelingsregel op; verwerkingskeuzes hooguit een opruimregel op leeftijd.
 - Leeftijd eerst: is archiveren bij hoge leeftijd de uitkomst, dan een opruimregel in plaats van een indelingsregel.
 - Geen domeinregels voor platforms en gratis maildomeinen; daar alleen afzender plus onderwerpwoorden.
@@ -65,7 +64,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 | Situatie | Functioneel gewenst gedrag |
 |----------|----------------------------|
 | Claude noemt een ander aantal dan de app telt | De app gebruikt alleen de eigen telling; een voorstel dat niet klopt vervalt. |
-| Kandidaat zet een beschermde afzender lager | Wordt nooit voorgesteld, ook niet bij 100% overeenstemming. |
+| Beschermde afzender, van Other naar Receipt | Geen voorstel, ook niet bij 100% overeenstemming. |
 | Voorstel is eerder met Not now afgewezen | Komt niet terug in een volgende ronde. |
 | Geen enkele kandidaat boven de drempel | Geen kaart; de volgende ronde start na weer 7 dagen. |
 | Claude is niet bereikbaar | De ronde schuift op naar de volgende keer openen; geen foutmelding die de mailflow onderbreekt. |
@@ -77,7 +76,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 
 - AC-regelronde1 — De app blokkeert een nieuwe ronde zolang de vorige minder dan 7 dagen geleden is of er minder dan 30 nieuwe gebeurtenissen zijn.
 - AC-regelronde2 — Een voorstel dat mail lager zet, passeert alleen bij minstens 6 gevallen zonder uitzondering.
-- AC-regelronde3 — De app weigert elk voorstel dat een beschermde afzender lager zet.
+- AC-regelronde3 — De app weigert elk voorstel dat mail van beschermde afzenders lager zet of buiten Urgent en Needs reply indeelt.
 - AC-regelronde4 — De app weigert domeinregels voor platforms en gratis maildomeinen.
 - AC-regelronde5 — Elk getoond voorstel vermeldt het nagerekende bewijs en de uitzonderingen zelf.
 - AC-regelronde6 — De kaart toont maximaal 3 voorstellen, gesorteerd op het aantal mails dat het scheelt.
@@ -92,10 +91,4 @@ Bron: `.ai/design/SPEC-leren.md` §1.3 en `.ai/design/REVIEW-SPEC-leren.md`.
 - **Blokkeert:** keuzelogboek en bevestigingen moeten eerst af zijn.
 - **Blokkeert-door:** n.v.t.
 - **Effect op bestaande data:** bestaande regels en afgewezen voorstellen blijven gelden; de ronde voegt alleen toe na goedkeuring.
-- **Effect op bestaande gebruikers:** minder losse kaartjes (zie OP-regelronde-A), één weekoverzicht.
-
----
-
-## 10. Open punten **[optioneel]**
-
-- **OP-regelronde-A** — Blijven de kaartjes per klik bestaan? Advies uit de review: alleen na 2 gelijke correcties, behalve als de correctie een late vangst is (dan meteen). Beslist: eigenaar, vóór de bouw.
+- **Effect op bestaande gebruikers:** Naast het weekoverzicht toont de app een los regelkaartje pas na twee gelijke correcties voor dezelfde afzender, bij een late vangst meteen. AC-regelronde2 en AC-regelronde3 blijven gelden.
