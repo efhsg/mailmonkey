@@ -45,7 +45,7 @@ Bron: `.ai/design/SPEC-leren.md` §1.2 en `.ai/design/REVIEW-SPEC-leren.md`.
 ### Niet in scope
 
 - Verwerkingskeuzes (archiveren, lezen) als voorbeeld — "gearchiveerd" is geen categorie en zegt niets zeker over de indeling.
-- Beschermde afzenders (G6): verlagingen of doelen onder Needs reply.
+- Beschermde afzenders: verlagingen of doelen onder Needs reply — harde grens G6.
 - Voorbeelden die mail lager of opzij zetten, zolang sorteerkwaliteit niet gebouwd is — zonder vergelijking vooraf is niet te zien of ze een mail met termijn lager laten indelen.
 - Oude sorteringen opnieuw laten doen — de voorbeelden gelden alleen voor nieuwe mail, zodat de lijst niet onverwacht verschuift.
 - Voorbeelden met preview of mailtekst — het keuzelogboek bewaart die niet.
