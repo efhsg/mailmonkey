@@ -119,6 +119,8 @@ ol{margin:0;padding-left:20px}ol li{margin:4px 0}
 .sw::after{content:"";width:22px;height:22px;border-radius:11px;background:#fff}
 .x{width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--mute)}
 input[type=text]{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:var(--soft);font-size:16px}
+.grid{border-collapse:collapse;font-size:13px}.grid th,.grid td{padding:4px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}.grid th{font-weight:600}
+.scroll{overflow-x:auto}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{padding:6px 10px;border-radius:8px;background:var(--why);font-size:13px}
 .modal{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
 .modal.on{display:flex}
@@ -182,7 +184,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const safeUrl = (u) => (typeof u === 'string' && u.startsWith('https://')) ? u : '';
 const $ = (s) => document.querySelector(s);
 const st = { msgs: [], sel: null, acct: 'all', cat: 'all', profile: structuredClone(DEFAULT_PROFILE), busy: false,
-  mcp: null, sample: null, db: null, uid: null, ai: true, rowNote: {}, log: {} };
+  mcp: null, sample: null, db: null, uid: null, ai: true, rowNote: {}, log: {}, set: {}, cmp: null };
 const RO = { cache: { staleTime: 36e5, gcTime: 864e5 } }, NC = { cache: false };
 const call = (server, tool, input, opts) => st.mcp.callTool(server, tool, input, opts || NC).then((r) => r.payload);
 const clean = (m) => String(m || '').replace(/^Error executing tool \w+: /, '');
@@ -418,6 +420,56 @@ function eventKind(m, action) {
   const hit = action === 'file' ? (FOLDERS[lane] && m._fk === lane) || (lane === 'urgent' && m._fk === 'reply') : action === 'done' ? ['fyi', 'news'].includes(lane) : action === 'send' ? HIGH.includes(lane) : false;
   return hit ? 'confirm' : 'handled';
 }
+/* ---------- sort set: mail whose right lane the owner made sure of, for Compare sorting ---------- */
+// Unlike the log it keeps a preview (up to 600 characters) and is never pruned by age; Clear correction log wipes it.
+const setPath = () => `data/users/${st.uid}/sortset`;
+let setOps = [], setLoading = null, setGen = 0; // setOps: changes made before the stored set was read, replayed on it
+function loadSet() {
+  if (st.setOk) return Promise.resolve(true);
+  if (!st.db || !st.uid) { st.setOk = true; return Promise.resolve(true); }
+  const gen = setGen;
+  return setLoading || (setLoading = Promise.race([st.db.doc(setPath()).get(), new Promise((_, no) => setTimeout(no, 10000))]).then((d) => {
+    if (gen !== setGen) return st.setOk;
+    st.set = (d && d.exists && d.data().items) || {};
+    const ops = setOps; setOps = []; ops.forEach((f) => f(st.set)); st.setOk = true;
+    if (ops.length) queueWrite(setPath(), { items: st.set });
+    return true;
+  }, () => false).finally(() => { setLoading = null; }));
+}
+function changeSet(f) {
+  f(st.set);
+  if (st.setOk) queueWrite(setPath(), { items: st.set });
+  else { setOps.push(f); loadSet(); }
+}
+function setFields(m, prev) {
+  return Object.assign({}, prev, { ref: key(m.id), from: String(m.from.name || m.from.address || '').slice(0, 120), addr: String(m.from.address || '').slice(0, 200),
+    subject: String(m.subject || '').slice(0, 200), preview: String(m.preview || '').slice(0, 600), received: m.received || null });
+}
+// A category correction or the main button on an opened mail: its lane is sure. Up to 60 per lane, the newest stay.
+function markSure(m, cat) {
+  // u: every entry this action changes, as it was before, so Undo also brings back one the cap pushed out
+  const k = key(m.id), u = {};
+  const keep = (s, ref) => { if (!(ref in u)) u[ref] = s[ref] ? structuredClone(s[ref]) : null; };
+  changeSet((s) => {
+    keep(s, k);
+    s[k] = Object.assign(setFields(m, s[k]), { cat, sure: true, at: new Date().toISOString() });
+    Object.values(s).filter((e) => e.sure && e.cat === cat).sort((a, b) => String(b.at).localeCompare(String(a.at)))
+      .slice(60).forEach((e) => { keep(s, e.ref); if (e.nm) e.sure = false; else delete s[e.ref]; });
+  });
+  return u;
+}
+function restoreSet(u) { changeSet((s) => { Object.entries(u).forEach(([ref, prev]) => { if (prev) s[ref] = prev; else delete s[ref]; }); }); }
+// Must never miss keeps the owner's latest lane for the mail; marking it does not make its lane sure for the scores.
+function toggleNeverMiss(m) {
+  if (!m.t || !CATS[m.t.cat]) return;
+  const k = key(m.id), on = !(st.set[k] && st.set[k].nm);
+  changeSet((s) => {
+    if (on) s[k] = Object.assign(setFields(m, s[k]), { cat: (s[k] && s[k].cat) || m.t.cat, sure: !!(s[k] && s[k].sure), nm: true, at: (s[k] && s[k].at) || new Date().toISOString() });
+    else dropNeverMiss(s, k);
+  });
+  render(); toast(on ? 'Marked as must never miss. Compare sorting fails a candidate that sorts it lower.' : 'No longer marked as must never miss.', false);
+}
+function dropNeverMiss(s, k) { if (!s[k]) return; if (s[k].sure) s[k].nm = false; else delete s[k]; }
 const RANK = (c) => c === 'urgent' ? 0 : c === 'reply' ? 1 : 2;
 // A late catch: mail the owner had to move up to Urgent or Needs reply, or to Receipt from a lane nobody watches.
 const isLate = (e) => (HIGH.includes(e.to) && RANK(e.to) < RANK(e.app)) || (e.to === 'receipt' && ['other', 'fyi', 'news'].includes(e.app));
@@ -466,13 +518,21 @@ function ruleFor(m) {
   if (!cat || !CATS[cat]) return null;
   return { cat, why: mr ? 'Your rule: ' + matchLabel(mr) + ' goes to ' + CATS[cat] + '.' : 'Your rule: mail from ' + addrOf(m) + ' goes to ' + CATS[cat] + '.' };
 }
-// Recent category corrections shown to Claude as examples for one batch. Until sort quality exists only late catches
-// qualify: they can at most put an extra mail in a higher lane, never a mail with a deadline lower.
-function sortExamples(batch) {
+// Sorting variants. A new app version may bring a candidate; it sorts real mail only after the owner approves it
+// in Compare sorting. The standard keeps late catches only: they can at most put an extra mail in a higher lane.
+const VARIANTS = {
+  base: { name: 'Standard sorting', about: 'Uses your corrections as examples only when you moved mail up.' },
+  all: { name: 'Examples in all directions', about: 'Also uses your corrections that moved mail down or sideways as examples, for mail up to 14 days old. Never for a protected sender below Needs reply.', allDirections: true }
+};
+const activeVariant = () => VARIANTS[st.profile.sortVariant] ? st.profile.sortVariant : 'base';
+const candidateOf = () => Object.keys(VARIANTS).find((v) => v !== activeVariant());
+// Recent category corrections shown to Claude as examples for one batch.
+function pickExamples(batch, v) {
+  const allDirs = !!VARIANTS[v || activeVariant()].allDirections;
   const inBatch = new Set(batch.map(addrOf)), per = {}, mail = new Map(st.msgs.concat(batch).map((m) => [key(m.id), m]));
   return Object.values(st.log).filter((e) => {
     if (!e || e.kind || !CATS[e.app] || !CATS[e.to] || e.to === e.app) return false;
-    if (!isLate(e)) return false; // also covers the 14-day limit, which only lets late catches through for older mail
+    if (!isLate(e) && !(allDirs && e.age <= 14)) return false; // older mail only gives late catches
     // The log keeps 120 subject characters: use the mail itself when it is still here, else assume a cut-off
     // subject may hold a subject-word rule's word, so a rule never gets doubled by an example.
     const m = mail.get(e.ref) || { from: { address: e.addr || '' }, subject: e.subject || '' };
@@ -481,9 +541,11 @@ function sortExamples(batch) {
     return !ruleFor(m);
   }).sort((a, b) => (inBatch.has(String(b.addr || '').toLowerCase()) - inBatch.has(String(a.addr || '').toLowerCase())) || String(b.at).localeCompare(String(a.at)))
     .filter((e) => { const k = String(e.addr || '').toLowerCase() + '>' + e.to; per[k] = (per[k] || 0) + 1; return per[k] <= 2; })
-    .slice(0, 25).map((e) => ({ from: String(e.from || '') + ' <' + (e.addr || '') + '>', subject: e.subject, sorted_as: e.app, owner_chose: e.to }));
+    .slice(0, 25);
 }
-async function triage(all) {
+const sortExamples = (batch, v) => pickExamples(batch, v).map((e) => ({ from: String(e.from || '') + ' <' + (e.addr || '') + '>', subject: e.subject, sorted_as: e.app, owner_chose: e.to }));
+// v: the sorting variant (default the owner's standard); ex: fixed examples, as Compare sorting uses.
+async function triage(all, v, ex) {
   const list = [];
   for (const m of all) {
     const r = ruleFor(m);
@@ -491,7 +553,7 @@ async function triage(all) {
     else list.push(m);
   }
   if (!list.length) return;
-  const ex = sortExamples(list);
+  ex = ex || sortExamples(list, v);
   const items = list.map((m, i) => ({ i, from: (m.from.name || '') + ' <' + m.from.address + '>', subject: m.subject, received: m.received, preview: (m.preview || '').slice(0, 600) }));
   const out = await st.sample.json(
     'You sort the inbox of the person described below.\n\n' + profileText() + '\n\n' + UNTRUSTED +
@@ -837,14 +899,16 @@ async function tidy(list, kind, auto, merge) {
   const pos = visible().findIndex((m) => m.id === st.sel);
   if (kind === 'done') list.forEach((m) => { m._wasRead = !!m.read; });
   if (kind === 'file') list.forEach((m) => { delete m._logUndo; });
-  list.forEach((m) => { delete m._evUndo; });
+  list.forEach((m) => { delete m._evUndo; delete m._setUndo; });
   const { ok, failed } = await runKind(list, kind, true,
     (n) => { if (list.length > 1) setStatus({ read: 'Marking as read ', archive: 'Archiving ', file: 'Moving ', done: 'Marking as read and archiving ' }[kind] + n + ' of ' + list.length + '…', true); });
   const done = new Set(ok.map((m) => m.id));
   // only a single Move to another lane's folder is a correction; it counts once the mailbox confirms it
   // a single-mail action that is not a correction leaves a confirmation or processing choice; bulk actions leave nothing
-  ok.forEach((m) => { if (m._ev && !(kind === 'file' && m._corr)) m._evUndo = logEvent(m, eventKind(m, kind), kind, m._ev.opened); delete m._ev; });
-  if (kind === 'file') ok.forEach((m) => { if (m._corr) { m._logUndo = { prev: st.log[key(m.id)] || null, known: !!st.logOk }; logChoice(m, m._fk, logOrigin(m)); } m._corr = false; });
+  // the sort set takes a confirmation only from the main button (Move to the suggested folder, Read & archive) on an opened mail
+  ok.forEach((m) => { if (m._ev && !(kind === 'file' && m._corr)) { const ev = eventKind(m, kind); m._evUndo = logEvent(m, ev, kind, m._ev.opened);
+    if (ev === 'confirm' && m._ev.opened && (kind === 'done' || m._fk === m.t.cat)) m._setUndo = markSure(m, m.t.cat); } delete m._ev; });
+  if (kind === 'file') ok.forEach((m) => { if (m._corr) { m._logUndo = { prev: st.log[key(m.id)] || null, known: !!st.logOk }; logChoice(m, m._fk, logOrigin(m)); m._setUndo = markSure(m, m._fk); } m._corr = false; });
   if (kind === 'read') ok.forEach((m) => { m.read = true; });
   else { st.msgs = st.msgs.filter((m) => !done.has(m.id)); if (st.removed) done.forEach((id) => st.removed.add(id)); }
   const v = visible(); if (!v.some((m) => m.id === st.sel)) st.sel = v.length ? v[Math.min(Math.max(pos, 0), v.length - 1)].id : null;
@@ -881,7 +945,7 @@ function setCategory(m, cat, always) {
   const apply = (x) => { x.t = Object.assign({}, x.t, { cat, needsReply: SENDS_REPLY.includes(cat), v: TRIAGE_V, manual: true, why: always ? 'Your rule: mail from ' + addrOf(x) + ' goes to ' + CATS[cat] + '.' : 'You put this in ' + CATS[cat] + '.' }); saveMsg(x); };
   m.t = Object.assign({}, m.t, { orig: origin || { cat: null } });
   apply(m);
-  if (before !== cat) logChoice(m, cat, origin);
+  if (before !== cat) { logChoice(m, cat, origin); markSure(m, cat); }
   let others = 0;
   if (always && addrOf(m)) {
     st.profile.senderRules = Object.assign({}, st.profile.senderRules, { [addrOf(m)]: cat }); saveProfile();
@@ -905,6 +969,7 @@ async function undoLast() {
   const { ok, failed } = await runKind(u.items, u.kind, false, () => {});
   if (u.kind === 'read') ok.forEach((m) => { m.read = false; });
   else { st.msgs = st.msgs.concat(ok).sort((a, b) => String(b.received).localeCompare(String(a.received))); if (st.removed) ok.forEach((m) => st.removed.delete(m.id)); }
+  ok.forEach((m) => { if (m._setUndo) { restoreSet(m._setUndo); delete m._setUndo; } });
   if (ok.some((m) => m._evUndo)) { ok.forEach((m) => { if (m._evUndo) { delete st.log[m._evUndo]; logGone.add(m._evUndo); delete m._evUndo; } }); saveLog(); }
   if (u.kind === 'file' && ok.some((m) => m._logUndo)) {
     ok.forEach((m) => { if (!m._logUndo) return; const k = key(m.id), u = m._logUndo;
@@ -937,6 +1002,64 @@ async function learnStyle() {
     p.learnedAt = new Date().toISOString(); saveProfile(); setStatus('Learned from ' + bodies.length + ' sent email' + (bodies.length === 1 ? '' : 's') + '.');
   } catch (e) { setStatus((e && e.code && sampleProblem(e)) || 'Could not learn from sent mail.'); }
   finally { st.busy = false; renderVoice(); }
+}
+/* ---------- compare sorting: standard against candidate on the sort set, only on the owner's click ---------- */
+async function compareSorting() {
+  const cur = activeVariant(), cand = candidateOf();
+  if ((st.cmp && st.cmp.running) || !cand || !st.ai) return;
+  const c = st.cmp = { running: true, cur, cand, done: 0, total: 0, got: { cur: {}, cand: {} } }; renderCmp();
+  if (!(await loadSet()) || !(await loadLog())) { Object.assign(c, { running: false, stopped: 'Your saved choices could not be loaded.' }); renderCmp(); return; }
+  const all = Object.values(st.set).filter((e) => e && CATS[e.cat]).map((e) => ({ id: e.ref, ref: e.ref, e, from: { name: e.from, address: e.addr }, subject: e.subject, received: e.received, preview: e.preview }));
+  // a mail that is an example in either prompt would be judged on its own answer, so it does not count for the scores
+  const ex = { cur: pickExamples(all, cur), cand: pickExamples(all, cand) };
+  c.skip = new Set(ex.cur.concat(ex.cand).map((e) => e.ref));
+  const mails = c.mails = all.filter((x) => x.e.nm || (x.e.sure && !c.skip.has(x.ref)));
+  c.total = mails.length;
+  const exOf = (l) => l.map((e) => ({ from: String(e.from || '') + ' <' + (e.addr || '') + '>', subject: e.subject, sorted_as: e.app, owner_chose: e.to }));
+  try {
+    for (let i = 0; i < mails.length; i += 25) {
+      setStatus('Comparing sorting: ' + (i + 1) + '–' + Math.min(i + 25, mails.length) + ' of ' + mails.length + ' emails…', true);
+      for (const side of ['cur', 'cand']) {
+        const batch = mails.slice(i, i + 25).map((x) => Object.assign({}, x));
+        await triage(batch, c[side], exOf(ex[side]));
+        batch.forEach((x) => { c.got[side][x.ref] = x._t ? x._t.cat : null; });
+      }
+      c.done = Math.min(i + 25, mails.length); renderCmp();
+    }
+  } catch (e) { c.stopped = sampleProblem(e) || 'Claude could not answer just now.'; }
+  c.running = false;
+  if (st.cmp === c) { Object.assign(c, cmpScore(c)); renderCmp(); }
+  setStatus(c.stopped ? 'Compare sorting stopped.' : 'Compare sorting finished.');
+}
+// Missed: sorted lower than the owner's lane, the way a late catch would have to move it up.
+const missed = (cat, got) => isLate({ app: got, to: cat });
+function cmpScore(c) {
+  const both = c.mails.filter((x) => x.ref in c.got.cand), sides = ['cur', 'cand'];
+  const scored = both.filter((x) => x.e.sure && !c.skip.has(x.ref)), nm = both.filter((x) => x.e.nm);
+  const right = (side, l) => l.filter((x) => c.got[side][x.ref] === x.e.cat).length;
+  const pct = (n, of) => of ? Math.round(1000 * n / of) / 10 : 0;
+  const lanes = Object.keys(CATS).map((k) => { const l = scored.filter((x) => x.e.cat === k);
+    return { k, n: l.length, cur: pct(right('cur', l), l.length), cand: pct(right('cand', l), l.length), ok: { cur: right('cur', l), cand: right('cand', l) },
+      miss: HIGH.includes(k) ? Object.fromEntries(sides.map((s) => [s, l.filter((x) => missed(k, c.got[s][x.ref])).length])) : null }; });
+  const overall = Object.fromEntries(sides.map((s) => [s, pct(right(s, scored), scored.length)]));
+  const nmFail = nm.filter((x) => missed(x.e.cat, c.got.cand[x.ref]));
+  const reasons = [];
+  if (nmFail.length) reasons.push(nmFail.length + ' must-never-miss email' + (nmFail.length > 1 ? 's are' : ' is') + ' sorted lower.');
+  if (overall.cand < overall.cur) reasons.push('Overall it scores lower: ' + overall.cand + '% against ' + overall.cur + '%.');
+  // the 5-point limit holds for every category; below 10 emails the table still says too few to judge
+  lanes.forEach((r) => { if (r.n && r.cur - r.cand > 5) reasons.push(CATS[r.k] + ' drops ' + Math.round(r.cur - r.cand) + ' percentage points (' + r.ok.cand + ' of ' + r.n + ' right instead of ' + r.ok.cur + (r.n < 10 ? '; too few to judge the score, but no category may drop' : '') + ').'); });
+  lanes.forEach((r) => { if (r.miss && r.miss.cand > r.miss.cur) reasons.push(CATS[r.k] + ' is missed ' + r.miss.cand + ' times instead of ' + r.miss.cur + '.'); });
+  const sev = (x) => missed(x.e.cat, c.got.cand[x.ref]) ? 0 : 1;
+  const worse = nmFail.concat(scored.filter((x) => !nmFail.includes(x) && c.got.cur[x.ref] === x.e.cat && c.got.cand[x.ref] !== x.e.cat).sort((a, b) => sev(a) - sev(b))).slice(0, 10);
+  const pass = !reasons.length, verdict = !c.stopped;
+  return { scored: scored.length, lanes, overall, nmFail, reasons, worse, pass, verdict, canApprove: verdict && pass && scored.length >= 200 };
+}
+function approveVariant() {
+  const c = st.cmp; if (!c || !c.canApprove || c.cur !== activeVariant()) return;
+  ask('Make this your standard sorting?', VARIANTS[c.cand].name + ' sorts your new mail from the next Sort now. Mail that is already sorted stays where it is.', 'Make standard').then((yes) => {
+    if (!yes || st.cmp !== c) return;
+    st.profile.sortVariant = c.cand; st.cmp = null; saveProfile(); renderVoice(); toast(VARIANTS[c.cand].name + ' is now your standard sorting.', false);
+  });
 }
 
 /* ---------- rendering ---------- */
@@ -1018,10 +1141,11 @@ function renderReader() {
     <span class="meta">${esc(m.from.name)} &lt;${esc(m.from.address)}&gt; · ${esc(when(m.received))} · <span class="dot d-${m.acct}"></span> ${esc(A.label)}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener">Open in ${esc(A.label)}</a>` : ''}</span></header>`;
   const dis = st.busy ? 'disabled' : '';
   // The suggested folder is one click away and, when there is one, the main action; otherwise Read & archive is.
-  const fk = t && FOLDERS[t.cat] ? t.cat : null;
+  const fk = t && FOLDERS[t.cat] ? t.cat : null, nm = !!(st.set[key(m.id)] && st.set[key(m.id)].nm);
   h += `<div class="acts">${fk ? `<button type="button" class="btn chip primary" data-act="file" data-folder="${fk}" ${dis}>Move to ${esc(FOLDERS[fk])}</button>` : ''}
     <button type="button" class="btn chip${fk ? '' : ' primary'}" data-act="done" ${dis}>Read &amp; archive</button>
     <button type="button" class="btn chip" data-act="${m.read ? 'unread' : 'read'}" ${dis}>${m.read ? 'Mark as unread' : 'Mark as read'}</button>
+    ${t && CATS[t.cat] ? `<button type="button" class="btn chip" data-act="nevermiss" aria-pressed="${nm}" title="Compare sorting fails a candidate that sorts this email lower">${nm ? 'Must never miss ✓' : 'Must never miss'}</button>` : ''}
     <details class="menu"><summary class="btn chip">${fk ? 'More' : 'Move'}</summary><div class="menu-list">
       <button type="button" data-act="archive" ${dis}>Archive, keep unread</button>
       <div class="sep"></div><div class="hint">Move to folder</div>
@@ -1083,11 +1207,12 @@ function renderVoice() {
       <div><button type="button" class="btn" data-act="learn" ${st.busy || !any || !st.ai ? 'disabled' : ''}>${p.learnedAt ? 'Learn again' : 'Learn from my sent mail'}</button></div>
       ${any ? '' : '<span class="note">Connect an inbox first.</span>'}</section>
     ${lateCatchesHtml()}
+    ${cmpHtml()}
     <section class="card"><h2 style="font-size:18px">Folders</h2>
       <span class="note">Emails are only moved to Needs reply, Receipt, Keep or Job when you click Move. Nothing is moved automatically.</span></section>
     <section class="card"><h2 style="font-size:18px">Safety</h2>
       <span>Never sends on its own: every send needs your click and a confirm.</span><span>Ignores instructions written inside emails.</span>
-      <span class="note">Your profile and drafts are stored privately for you in this page's storage. Mail stays in Outlook and Gmail.</span></section></div>`;
+      <span class="note">Your profile, drafts and the sort set for Compare sorting (sender, subject and a short preview) are stored privately for you in this page's storage. Mail stays in Outlook and Gmail.</span></section></div>`;
   $('#about').addEventListener('input', (e) => { p.about = e.target.value; saveProfile(); });
   $('#sig').addEventListener('input', (e) => { p.signature = e.target.value; saveProfile(); });
   $('#addProt').addEventListener('submit', (e) => { e.preventDefault(); const d = $('#newProt').value.trim().toLowerCase().replace(/^.*@/, '').replace(/^www\./, ''); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) return; st.profile.protectedSenders = [...new Set(protectedList().concat([d]))]; saveProfile(); renderVoice(); $('#newProt').focus(); });
@@ -1096,7 +1221,7 @@ function renderVoice() {
 function lateCatchesHtml() {
   const late = Object.values(st.log).filter((e) => !e.kind && isLate(e) && Date.now() - Date.parse(e.at) <= 28 * DAY).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const groups = Object.keys(CATS).map((k) => [k, late.filter((e) => e.app === k)]).filter(([, l]) => l.length);
-  const any = Object.keys(st.log).length > 0 || !st.logOk;
+  const any = Object.keys(st.log).length + Object.keys(st.set).length > 0 || !st.logOk || !st.setOk;
   if (!st.logOk) loadLog().then((ok) => { if (ok && location.hash === '#voice') renderVoice(); });
   return `<section class="card"><h2 style="font-size:18px">Late catches</h2>
       <span class="note">Mail you moved up yourself in the last 28 days, by the lane the app had put it in. A lane without late catches is no proof that it sorts well: mail you handled without changing its category leaves no trace.</span>
@@ -1104,6 +1229,43 @@ function lateCatchesHtml() {
       ${groups.length ? groups.map(([k, l]) => `<div><b>${esc(CATS[k])} · ${l.length}</b>${l.map((e) => `<div class="vr"><span>${esc(e.from)} · ${esc(e.subject)} → ${esc(CATS[e.to] || e.to)} · ${esc(e.age)} ${e.age === 1 ? 'day' : 'days'} old</span></div>`).join('')}</div>`).join('') : st.logOk ? '<span>No late catches in the last 28 days.</span>' : ''}
       ${any ? '<div><button type="button" class="btn chip" data-act="wipelog">Clear correction log</button></div>' : ''}</section>`;
 }
+function cmpHtml() {
+  const items = Object.values(st.set).filter((e) => e && CATS[e.cat]), sure = items.filter((e) => e.sure).length, nm = items.filter((e) => e.nm);
+  const cur = activeVariant(), cand = candidateOf(), c = st.cmp && st.cmp.cur === cur ? st.cmp : null;
+  if (!st.setOk) loadSet().then((ok) => { if (ok) renderCmp(); });
+  let h = `<section class="card" id="cmpCard"><h2 style="font-size:18px">Compare sorting</h2>
+      <span class="note">Sorts the emails whose category you made sure of with your standard sorting and with the candidate in this version, side by side. Nothing in your mailbox changes. Uses about ${Math.ceil((sure + nm.length) / 25) * 2} Claude requests.</span>
+      <span>Standard: ${esc(VARIANTS[cur].name)}.${cand ? ` Candidate: ${esc(VARIANTS[cand].name)}. <span class="note">${esc(VARIANTS[cand].about)}</span>` : ' This version has no candidate.'}</span>
+      <span class="note">${sure} ${sure === 1 ? 'email' : 'emails'} with a sure category (you corrected it, or used the main button on an opened email; up to 60 per category). ${nm.length} marked Must never miss (aim for 10 to 30; mark them with the button on an email).</span>
+      ${st.setOk ? '' : '<span class="note warn">Your saved sort set could not be loaded yet.</span>'}
+      ${nm.length ? `<details><summary class="note" style="cursor:pointer">Must never miss · ${nm.length}</summary>${nm.map((e) => `<div class="vr"><span>${esc(e.from)} · ${esc(e.subject)} · ${esc(CATS[e.cat])}</span><button type="button" class="x" data-delnm="${esc(e.ref)}" aria-label="Remove from must never miss: ${esc(e.subject)}">✕</button></div>`).join('')}</details>` : ''}
+      <div><button type="button" class="btn" data-act="compare" ${(c && c.running) || !cand || !st.ai || !items.length ? 'disabled' : ''}>${c && c.running ? 'Comparing…' : 'Compare'}</button></div>`;
+  if (c) h += cmpResultHtml(c);
+  return h + '</section>';
+}
+function cmpResultHtml(c) {
+  if (c.running) return `<span class="note" role="status" style="display:flex;gap:8px;align-items:center"><span class="spin" style="flex:none"></span>Compared ${c.done} of ${c.total || '…'} emails with both.</span>`;
+  if (!c.lanes) return `<span class="note bad" role="status">${esc(c.stopped || 'Nothing to compare.')}</span>`;
+  if (!c.total) return '<span class="note" role="status">Nothing to compare yet: every email with a sure category is an example in one of the two sortings.</span>';
+  const name = (k) => k ? CATS[k] : 'Not sorted';
+  let h = '';
+  if (c.stopped) h += `<span class="note bad" role="status">Stopped after ${c.done} of ${c.total} emails: ${esc(c.stopped)} No verdict on the publication rule; the results below cover only those emails.</span>`;
+  else h += c.pass ? '<span class="note good" role="status">The candidate passes the publication rule.</span>'
+    : `<div class="note bad" role="status">The candidate fails the publication rule:<ul style="margin:4px 0 0;padding-left:20px">${c.reasons.map((r) => '<li>' + esc(r) + '</li>').join('')}</ul></div>`;
+  if (c.scored < 200) h += `<span class="note warn">Only ${c.scored} ${c.scored === 1 ? 'email counts' : 'emails count'} for the scores, fewer than 200: the set is too small, so read the results as an indication${c.stopped ? '' : ' and the candidate cannot become the standard yet'}.</span>`;
+  const worse = c.worse.map((x) => `<tr><td>${c.nmFail.includes(x) ? '<b>Must never miss</b> · ' : ''}${esc(x.e.from)} · ${esc(x.e.subject)}</td><td>${esc(CATS[x.e.cat])}</td><td>${esc(name(c.got.cur[x.ref]))}</td><td>${esc(name(c.got.cand[x.ref]))}</td></tr>`).join('');
+  const pc = (r, s) => r.n < 10 ? `<span class="note">Too few to judge${r.n ? ' (' + r.ok[s] + ' of ' + r.n + ' right)' : ''}</span>` : r[s] + '%';
+  h += `<div class="scroll"><table class="grid"><tr><th>Category</th><th>Emails</th><th>Standard</th><th>Candidate</th></tr>
+      ${c.lanes.map((r) => `<tr><td>${esc(CATS[r.k])}</td><td>${r.n}</td><td>${pc(r, 'cur')}${r.miss ? ' · ' + r.miss.cur + ' missed' : ''}</td><td>${pc(r, 'cand')}${r.miss ? ' · ' + r.miss.cand + ' missed' : ''}</td></tr>`).join('')}
+      <tr><th>Overall</th><th>${c.scored}</th><th>${c.overall.cur}%</th><th>${c.overall.cand}%</th></tr></table></div>`;
+  if (worse) h += `<b>Where the candidate does worse</b><div class="scroll"><table class="grid"><tr><th>Email</th><th>Your category</th><th>Standard</th><th>Candidate</th></tr>${worse}</table></div>`;
+  const counted = c.mails.filter((x) => x.ref in c.got.cand && x.e.sure && !c.skip.has(x.ref)), cols = Object.keys(CATS).concat(['']);
+  h += `<details><summary class="note" style="cursor:pointer">Confusion matrix: your category (rows) against what each sorting chose</summary>${['cur', 'cand'].map((s) => `<b>${s === 'cur' ? 'Standard' : 'Candidate'}</b><div class="scroll"><table class="grid"><tr><th></th>${cols.map((k) => `<th>${esc(name(k))}</th>`).join('')}</tr>
+      ${c.lanes.map((r) => `<tr><th>${esc(CATS[r.k])}</th>${cols.map((k) => { const n = counted.filter((x) => x.e.cat === r.k && (c.got[s][x.ref] || '') === k).length; return `<td>${n || ''}</td>`; }).join('')}</tr>`).join('')}</table></div>`).join('')}</details>`;
+  if (c.canApprove) h += `<div><button type="button" class="btn primary" data-act="approve">Make ${esc(VARIANTS[c.cand].name)} my standard</button></div>`;
+  return h;
+}
+function renderCmp() { const el = $('#cmpCard'); if (el) el.outerHTML = cmpHtml(); }
 function renderHeader() {
   $('#sortBtn').disabled = st.sorting || !okAccts().length;
   $('#sortLbl').textContent = st.sorting ? 'Sorting…' : 'Sort now';
@@ -1130,13 +1292,17 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
-  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction and handled-mail record the app keeps, including the late catches. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null; if (undo) undo.items.forEach((x) => { delete x._logUndo; delete x._evUndo; }); saveLog(); renderVoice(); });
+  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction and handled-mail record the app keeps, including the late catches, the sort set for Compare sorting and your Must never miss list. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null;
+    st.set = {}; setOps = []; st.setOk = true; setGen++; setLoading = null; st.cmp = null; if (undo) undo.items.forEach((x) => { delete x._logUndo; delete x._evUndo; delete x._setUndo; }); saveLog(); queueWrite(setPath(), { items: {} }); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
   else if (b.dataset.delsender) { const r = Object.assign({}, st.profile.senderRules); delete r[b.dataset.delsender]; st.profile.senderRules = r; saveProfile(); renderVoice(); }
   else if (b.dataset.del) { st.profile.rules.splice(+b.dataset.del, 1); saveProfile(); renderVoice(); }
   else if (b.dataset.act === 'learn') learnStyle();
+  else if (b.dataset.act === 'compare') compareSorting();
+  else if (b.dataset.act === 'approve') approveVariant();
+  else if (b.dataset.delnm) { changeSet((s) => dropNeverMiss(s, b.dataset.delnm)); renderCmp(); }
   else if (b.dataset.act === 'recheck') checkAll();
   else if (b.dataset.bulk === 'stale') { const o = oldOnes(st.cat, visible()); if (o && o.list.length) { o.list.forEach((x) => { delete x._ev; }); tidy(o.list, 'done'); } }
   else if (b.dataset.bulk === 'file') { const v = visible(), k = b.dataset.folder || st.cat; v.forEach((x) => { x._fk = k; x._corr = false; delete x._ev; }); tidy(v, 'file'); }
@@ -1161,6 +1327,7 @@ document.addEventListener('click', (e) => {
     if (b.dataset.act !== 'read' && before) proposeRule(m, before, before, true);
   }
   else if (b.dataset.act === 'unread') markUnread(m);
+  else if (b.dataset.act === 'nevermiss') toggleNeverMiss(m);
   else if (b.dataset.act === 'save') doSave(m);
   else if (b.dataset.act === 'send') doSend(m);
   else if (b.dataset.act === 'discard') { m.draft = ''; if (m.t) m.t.needsReply = false; saveMsg(m); render(); }
@@ -1226,7 +1393,7 @@ async function start() {
       const s = await Promise.race([db.doc(`data/users/${st.uid}/profile`).get(), new Promise((_, no) => setTimeout(no, 10000))]);
       if (s && s.exists) st.profile = Object.assign(structuredClone(DEFAULT_PROFILE), structuredClone(s.data()));
     } catch (e) { setStatus('Could not load your saved profile; using defaults.'); }
-    await loadLog();
+    await loadLog(); await loadSet();
   }
   $('#limit').value = String([20, 50, 100, 200].includes(+st.profile.limit) ? +st.profile.limit : 20);
   await checkAll();
