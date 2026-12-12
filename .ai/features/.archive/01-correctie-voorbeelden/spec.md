@@ -1,6 +1,6 @@
 # Functionele specificatie: correctie-voorbeelden
 
-**Feature-map:** `.ai/features/01-correctie-voorbeelden/`
+**Feature-map:** `.ai/features/.archive/01-correctie-voorbeelden/`
 **Status:** accepted
 **Feature-slug:** voorbeelden
 **Aangemaakt:** 2026-12-10
