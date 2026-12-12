@@ -1,6 +1,6 @@
 # Functionele specificatie: sorteerkwaliteit
 
-**Feature-map:** `.ai/features/sorteerkwaliteit/`
+**Feature-map:** `.ai/features/03-sorteerkwaliteit/`
 **Status:** draft
 **Feature-slug:** sorteerkwaliteit
 **Aangemaakt:** 2026-12-10
