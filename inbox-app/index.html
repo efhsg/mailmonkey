@@ -140,7 +140,7 @@ input[type=text]{width:100%;min-height:44px;padding:0 12px;border:1px solid var(
 <body>
 <header class="top">
   <a class="brand" href="#inbox">
-    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent)"><rect x="3" y="6" width="22" height="16" rx="3"/><path d="M8 12h12M8 16h7"/></svg>
+    <svg id="logo" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#2F4BC4"/><g transform="translate(128 128) scale(1.2) translate(-124 -128)"><circle cx="93" cy="122" r="13" fill="#fff"/><circle cx="155" cy="122" r="13" fill="#fff"/><circle cx="124" cy="128" r="30" fill="#fff"/><circle cx="114" cy="124" r="4.5" fill="#2F4BC4"/><circle cx="134" cy="124" r="4.5" fill="#2F4BC4"/><path d="M146 150C158 172 186 168 186 138A63 63 0 1 0 160 180" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
     MailMonkey
   </a>
   <span class="status" id="status" aria-live="polite">Starting…</span>
@@ -1135,17 +1135,19 @@ async function checkAll() {
   setStatus(ok.length ? 'Connected: ' + ok.join(' + ') + '. Press Sort now.' : 'No inbox connected');
   render();
 }
+// The app icon is the header logo, drawn at 256 px, so both stay the same picture.
 function drawIcon() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#2F4BC4'; g.beginPath(); g.roundRect(8, 8, 240, 240, 56); g.fill();
-  g.strokeStyle = '#FFFFFF'; g.lineWidth = 14; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.beginPath(); g.roundRect(48, 72, 160, 112, 18); g.stroke();
-  g.beginPath(); g.moveTo(80, 112); g.lineTo(176, 112); g.moveTo(80, 146); g.lineTo(136, 146); g.stroke();
-  return c.toDataURL('image/png');
+  const svg = $('#logo').outerHTML.replace('width="28" height="28"', 'width="256" height="256"');
+  return new Promise((ok, no) => {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(img, 0, 0, 256, 256); ok(c.toDataURL('image/png')); };
+    img.onerror = no;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
 }
 async function setupDesktop(desktop) {
   if (!desktop) return;
-  if (desktop.app && desktop.app.dock) { desktop.app.dock.setIcon(drawIcon()).catch(() => {}); return; }
+  if (desktop.app && desktop.app.dock) { drawIcon().then((png) => desktop.app.dock.setIcon(png)).catch(() => {}); return; }
   const btn = $('#installBtn');
   const offer = async (state) => {
     if (state === 'opened' || state === 'cancelled') return;
