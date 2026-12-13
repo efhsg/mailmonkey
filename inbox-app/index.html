@@ -247,6 +247,13 @@ const OUTLOOK = {
     const p = await call(this.server, 'move_message', on ? { message_id: m.rid, folder: name, create_folder: true } : { message_id: m.rid, folder: 'inbox' });
     if (p && p.id) m.rid = p.id;
   },
+  async unsubRoutes(m) {
+    const p = await call(this.server, 'get_unsubscribe', { message_id: m.rid });
+    return unsubRoutes(p && p.list_unsubscribe, p && p.list_unsubscribe_post, true);
+  },
+  async oneClick(m) { await call(this.server, 'unsubscribe_one_click', { message_id: m.rid }); },
+  // the connector reads the address from the same header again, so the mail can only go there
+  async unsubMail(m, r) { const p = await call(this.server, 'send_unsubscribe_mail', { message_id: m.rid }); return p && p.to || r.to; },
   async sent() {
     const p = await call(this.server, 'list_sent_messages', { top: 20 });
     return ((p && p.messages) || []).map((x) => String(x.body || ''));
@@ -322,13 +329,28 @@ const GMAIL = {
     await this.labels(m, true, on ? id : 'INBOX');
     await this.labels(m, false, on ? 'INBOX' : id);
   },
+  // the headers are only in the raw mail; without it the caller opens the mail in Gmail
+  async unsubRoutes(m) {
+    const g = await call(this.server, 'get_message', { messageId: m.rid, messageFormat: 'RAW' });
+    const h = rawHeaders(g);
+    if (!h) throw { code: 'tool_error', message: 'Gmail did not give the raw email.' };
+    return unsubRoutes(h['list-unsubscribe'], h['list-unsubscribe-post'], false);
+  },
+  async unsubMail(m, r) {
+    const d = await call(this.server, 'create_draft', { to: [r.to], subject: r.subject, body: r.body });
+    if (!d || !d.id) throw { code: 'tool_error', message: 'Gmail did not create the unsubscribe email.' };
+    await call(this.server, 'send_message', { draftId: d.id });
+    return r.to;
+  },
   async sent() {
     const p = await call(this.server, 'search_threads', { query: 'in:sent', pageSize: 10, view: 'THREAD_VIEW_IDS_ONLY' });
     const bodies = [];
     for (const t of ((p && p.threads) || []).slice(0, 10)) {
       try {
         const th = await call(this.server, 'get_thread', { threadId: t.id, messageFormat: 'PLAIN_TEXT' }, RO);
-        for (const msg of (th.messages || [])) if ((msg.labelIds || []).includes('SENT')) bodies.push(String(msg.plaintextBody || ''));
+        // the first mail of a thread never counts: an unsubscribe email, whose text the newsletter sender wrote,
+        // always starts its own thread; the owner's replies, also in threads they started, do count
+        (th.messages || []).forEach((msg, i) => { if (i > 0 && (msg.labelIds || []).includes('SENT')) bodies.push(String(msg.plaintextBody || '')); });
       } catch (e) {}
     }
     return bodies;
@@ -481,7 +503,7 @@ const BTN = { sort: 'Sort now', apply: 'Show new sort', file: 'Move to suggested
   read: 'Mark as read', unread: 'Mark as unread', archive: 'Archive, keep unread', nevermiss: 'Must never miss', setcat: 'Change category',
   full: 'Show full message', again: 'Draft or Regenerate', 'tone-shorter': 'Shorter', 'tone-more formal': 'More formal', 'tone-warmer': 'Warmer', save: 'Save to drafts', send: 'Send', discard: 'Discard draft',
   'bulk-file': 'Move all', 'bulk-done': 'Read & archive all', 'bulk-read': 'Mark all as read', 'bulk-archive': 'Archive all', 'bulk-stale': 'Clean up',
-  finish: 'Finish', undo: 'Undo', addidea: 'Add rule idea', dismissidea: 'Not now on a rule idea', weekadd: 'Add in weekly review', weekno: 'Not now in weekly review' };
+  finish: 'Finish', undo: 'Undo', addidea: 'Add rule idea', dismissidea: 'Not now on a rule idea', weekadd: 'Add in weekly review', weekno: 'Not now in weekly review', unsub: 'Unsubscribe' };
 const UNDOABLE = ['file', 'fileother', 'done', 'read', 'archive', 'bulk-file', 'bulk-done', 'bulk-read', 'bulk-archive', 'bulk-stale'];
 const NEVER_USED_SKIP = ['undo', 'send', 'setcat'];
 const FAIL = { needs_click: 'Needed Finish', rate_limited: 'Claude busy or at its limit', refused: 'Claude declined', session_expired: 'Claude sign-in expired',
@@ -799,6 +821,86 @@ async function doSend(m) {
     logEvent(m, eventKind(m, 'send'), 'send', opened);
   } catch (e) { meterFail([e]); st.rowNote[m.id] = (mcpProblem(e, ACCTS[m.acct]).text || 'Could not send.') + ' Check your ' + ACCTS[m.acct].label + ' drafts and sent mail before trying again.'; }
   finally { st.busy = false; render(); }
+}
+/* ---------- unsubscribe (List-Unsubscribe, RFC 2369 and 8058) ---------- */
+// The app reads these headers itself; they never go to Claude.
+function parseMailto(u) {
+  const [path, query = ''] = u.slice(7).split('?'), q = {};
+  let to = ''; try { to = decodeURIComponent(path).split(',')[0].trim(); } catch (e) {}
+  if (!/^[^@\s<>,;]+@[^@\s<>,;]+$/.test(to)) return null;
+  query.split('&').forEach((kv) => { const i = kv.indexOf('='), k = (i < 0 ? kv : kv.slice(0, i)).toLowerCase();
+    // RFC 6068: '+' in a mailto address is a literal plus, not a space
+    if (!(k in q)) try { q[k] = decodeURIComponent(i < 0 ? '' : kv.slice(i + 1)); } catch (e) {} });
+  return { to, subject: q.subject || 'Unsubscribe', body: q.body || 'Unsubscribe' };
+}
+// Routes in the spec's order: one-click (Outlook only), unsubscribe email, then the page (Outlook) or Gmail itself
+function unsubRoutes(list, post, outlook) {
+  let https = '', mailto = '';
+  for (const x of String(list || '').matchAll(/<([^>]*)>/g)) {
+    const u = x[1].replace(/\s+/g, '');
+    if (!https && /^https:\/\//i.test(u)) https = u;
+    else if (!mailto && /^mailto:/i.test(u)) mailto = u;
+  }
+  const routes = [], mail = mailto && parseMailto(mailto);
+  if (outlook && https && /List-Unsubscribe=One-Click/i.test(String(post || ''))) routes.push({ kind: 'oneclick', url: https });
+  if (mail) routes.push(Object.assign({ kind: 'mail' }, mail));
+  if (https) routes.push(outlook ? { kind: 'page', url: https } : { kind: 'gmail' });
+  return routes;
+}
+function rawHeaders(g) {
+  const out = {}, list = (g && (g.headers || (g.payload && g.payload.headers))) || null;
+  if (Array.isArray(list)) { list.forEach((h) => { const k = String(h && h.name || '').toLowerCase(); if (!(k in out)) out[k] = String(h.value || ''); }); return out; }
+  let raw = String(g && (g.raw || g.rawMessage || g.rawContent) || '');
+  if (!raw) return null;
+  if (!/^[\w-]+:/m.test(raw.slice(0, 4000))) { try { raw = atob(raw.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '')); } catch (e) { return null; } }
+  raw.split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/).forEach((line) => {
+    const i = line.indexOf(':'), k = line.slice(0, i).trim().toLowerCase(); if (i > 0 && !(k in out)) out[k] = line.slice(i + 1).trim(); });
+  return out;
+}
+const hostOf = (u) => { try { return new URL(u).hostname; } catch (e) { return u; } };
+const gmailLink = (m) => safeUrl(m.link) || 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(m.thread || m.rid);
+function unsubText(r, A) {
+  const end = ' This cannot be undone.';
+  if (r.kind === 'oneclick') return 'MailMonkey sends a one-click unsubscribe request to ' + hostOf(r.url) + ' for your ' + A.label + ' account.' + end;
+  if (r.kind === 'mail') return 'MailMonkey sends an unsubscribe email to ' + r.to + ' from your ' + A.label + ' account. It is not used to learn your writing style.' + end;
+  if (r.kind === 'page') return 'MailMonkey opens the unsubscribe page on ' + hostOf(r.url) + ' in a new tab, where you finish for your ' + A.label + ' account.' + end;
+  return (r.noraw ? 'Gmail did not give MailMonkey the unsubscribe details of this email. ' : '') + 'MailMonkey opens this email in Gmail, where you finish with Gmail\'s Unsubscribe button for your Gmail account.' + end;
+}
+function openTab(url) { const w = window.open(url, '_blank'); if (w) w.opener = null; return !!w; }
+async function unsubDo(m, r, A, who) {
+  if (r.kind === 'oneclick') { await A.oneClick(m); return 'Unsubscribed from ' + who + ' with a one-click request to ' + hostOf(r.url) + '.'; }
+  if (r.kind === 'mail') return 'Unsubscribe email for ' + who + ' sent to ' + (await A.unsubMail(m, r)) + ' from your ' + A.label + ' account.';
+  const page = r.kind === 'page', url = page ? r.url : gmailLink(m);
+  if (!openTab(url)) return 'The new tab was blocked, so nothing was opened or sent for ' + who + '.';
+  return page ? 'Opened the unsubscribe page of ' + who + ' in a new tab: finish there.' : 'Opened the email from ' + who + ' in Gmail: finish there with Gmail\'s Unsubscribe button.';
+}
+// Nothing goes out without the owner's click and a confirmed announcement; there is no Undo.
+async function unsubscribe(m) {
+  if (st.unsub || !m.t || m.t.cat !== 'news' || isProtected(m)) return;
+  st.unsub = true; render();
+  const A = ACCTS[m.acct], who = m.from.name || m.from.address || 'this sender';
+  const why = (e) => needsClick(e) ? 'The Claude app only allows this right after a click. Click Unsubscribe again.' : (mcpProblem(e, A).text || A.label + ' could not be reached.');
+  try {
+    let routes;
+    try { routes = await A.unsubRoutes(m); }
+    catch (e) {
+      if (m.acct !== 'gmail' || !e || e.code !== 'tool_error') { meterFail([e]); toast('Could not check how to unsubscribe from ' + who + ': ' + why(e) + ' Nothing was sent.', false); return; }
+      routes = [{ kind: 'gmail', noraw: true }];
+    }
+    if (!routes.length) { toast(who + ' gives no unsubscribe route in this email. Nothing was sent.', false); return; }
+    let before = '';
+    for (let i = 0; i < routes.length; i++) {
+      const r = routes[i];
+      if (!(await ask('Unsubscribe from ' + who + '?', before + unsubText(r, A), r.kind === 'gmail' ? 'Open in Gmail' : r.kind === 'page' ? 'Open page' : 'Unsubscribe'))) return;
+      try { toast(await unsubDo(m, r, A, who), false); return; }
+      catch (e) {
+        meterFail([e]);
+        // a sender that refuses or does not answer the one-click request (any HTTP status, 401 included): offer the next route, after a new confirmation
+        if (r.kind === 'oneclick' && e && e.code === 'tool_error' && /^The sender /.test(clean(e.message)) && routes[i + 1]) { before = 'The one-click request did not work: ' + why(e) + ' '; continue; }
+        toast('Could not unsubscribe from ' + who + ': ' + why(e), false); return;
+      }
+    }
+  } finally { st.unsub = false; render(); }
 }
 let undo = null, toastTimer;
 function toast(text, canUndo, canRetry) {
@@ -1379,7 +1481,8 @@ function renderReader() {
       <button type="button" data-act="archive" ${dis}>Archive, keep unread</button>
       <div class="sep"></div><div class="hint">Move to folder</div>
       ${Object.entries(FOLDERS).filter(([k]) => k !== fk).map(([k, name]) => `<button type="button" data-act="file" data-folder="${k}" ${dis}>${esc(name)}</button>`).join('')}
-    </div></details></div>`;
+    </div></details>
+    ${t && t.cat === 'news' && !isProtected(m) ? `<button type="button" class="btn chip" data-act="unsub" style="margin-left:auto" ${st.unsub ? 'disabled' : ''}>Unsubscribe</button>` : ''}</div>`;
   if (t) h += `<div class="why"><b>Why it's here</b>${esc(t.why)}</div>`;
   h += `<div class="body" id="body">${esc(m.body != null ? m.body : m.preview)}${m.body == null ? '<br><button type="button" class="btn ghost" data-act="full" style="padding:0;min-height:36px">Show full message</button>' : ''}</div>`;
   if (m.sent) h += '<p class="note good">You sent a reply to this message.</p>';
@@ -1608,6 +1711,7 @@ document.addEventListener('click', (e) => {
   }
   else if (b.dataset.act === 'unread') markUnread(m);
   else if (b.dataset.act === 'nevermiss') toggleNeverMiss(m);
+  else if (b.dataset.act === 'unsub') unsubscribe(m);
   else if (b.dataset.act === 'save') doSave(m);
   else if (b.dataset.act === 'send') doSend(m);
   else if (b.dataset.act === 'discard') { m.draft = ''; if (m.t) m.t.needsReply = false; saveMsg(m); render(); }
