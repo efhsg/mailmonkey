@@ -54,4 +54,44 @@
 - Een los Node-script laadde `test/fixtures.js` en `test/mock-claude.js`. Daarin faalde de volgende aanroep na `mock.failNext(tool, 'server_not_connected')` voor elk van de drie tools met `server_not_connected`, en de aanroep daarna gaf weer het normale antwoord. Andere mail kreeg `{}`. Een mislukte aanroep kwam niet in `mock.writes`.
 - Het scenario uit Acceptatie in de browser (herstartmelding, daarna de aankondiging van versie 7) heeft deze stap niet gedraaid; dat blijft open. Claudes echte keuzes zijn niet getest: de mock bootst Claude na.
 
-**Bestanden:** `test/mock-claude.js`, `test/core.js`, `.ai/bugfix/02-mock-opzegfouten/report.md`.
+**Bestanden:** `test/mock-claude.js`, `test/core.js`, `.ai/bugfix/.archive/02-mock-opzegfouten/report.md`.
+
+<!-- promptmanager-loop-run-trace run=534 -->
+### Runspoor looprun #534
+
+Dit runspoor vat het opgeslagen bewijs van looprun #534 in PromptManager samen. Het detailbewijs staat bij die run in PromptManager, met het runnummer als sleutel, voor zover bewaard en toegankelijk. Het spoor bevat geen controlelogs, prompts of streamuitvoer, bevat geen nieuw AI-oordeel en beoordeelt of wijzigt eerdere tekst in dit verslag niet.
+
+#### Run
+
+- Runnummer: 534
+- Keten: `Bugfix`
+- Branch: `delivery/run-534-02-mock-opzegfouten` (bronbranch `main`)
+- Gecontroleerde versie van de geaccepteerde release: inhoud `a6af78d56f43`, spec `eb4748302923`
+
+#### Release
+
+- Releasecommit: `08c29dab088f`
+- Mergecommit: `65d97a2e7f62`
+- Gedeployde commit: `65d97a2e7f62`
+- Back-upverwijzing: `previous main 53900ab`
+- Eerdere releases, afwijzingen en terugdraaiingen in deze run: geen
+
+#### Controles
+
+- Opdracht `sh scripts/check.sh`: uitkomst green, exitstatus 0, gecontroleerde versie inhoud `a6af78d56f43`, spec `eb4748302923`
+- Opdracht `docker compose run --build --rm core`: uitkomst green, exitstatus 0, gecontroleerde versie inhoud `a6af78d56f43`, spec `eb4748302923`
+- Eerdere controlerondes: 0
+
+#### Reviews
+
+- Reviewronde 1: rol `Bugfix: Review`, provider `codex`, model aangevraagd `gpt-6.3-astra`, uitgevoerd gpt-6.3-astra, oordeel PASS, score 10, gecontroleerde versie inhoud `a6af78d56f43`, spec `eb4748302923`, bevindingen: geen bevindingen
+  - Tegelijk met de controles (item #9227): controles green in 25 s, review in 21 s
+
+#### Acceptatieproeven
+
+- Versie `08c29dab088f`: AKKOORD
+
+#### Eigenaarsbesluiten
+
+- 2026-12-13 17:47:05: beschermde paden geaccepteerd: `test/core.js`, `test/mock-claude.js`
+- 2026-12-13 17:49:55: release geaccepteerd
