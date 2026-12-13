@@ -1,6 +1,6 @@
 # Functionele specificatie: regelronde
 
-**Feature-map:** `.ai/features/04-regelronde/`
+**Feature-map:** `.ai/features/.archive/04-regelronde/`
 **Status:** accepted
 **Feature-slug:** regelronde
 **Aangemaakt:** 2026-12-10
