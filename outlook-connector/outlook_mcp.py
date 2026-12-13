@@ -241,6 +241,8 @@ async def get_message(message_id: str) -> dict:
 
 
 MAILTO_RE = re.compile(r"^[^@\s<>,;]+@[^@\s<>,;]+$")
+# The sender wrote this mail's text, so list_sent_messages leaves it out of learning the owner's style.
+UNSUB_CATEGORY = "Unsubscribed"
 
 
 async def _unsub_headers(message_id: str) -> dict:
@@ -250,7 +252,7 @@ async def _unsub_headers(message_id: str) -> dict:
     for h in m.get("internetMessageHeaders") or []:
         name = str(h.get("name", "")).lower()
         if name in ("list-unsubscribe", "list-unsubscribe-post"):
-            out[name.replace("-", "_")] = str(h.get("value", ""))[:2000]
+            out[name.replace("-", "_")] = str(h.get("value", ""))
     return out
 
 
@@ -306,11 +308,12 @@ async def send_unsubscribe_mail(message_id: str) -> dict:
     for kv in u.query.split("&"):  # RFC 6068: '+' is a literal plus, so no form decoding
         k, _, v = kv.partition("=")
         q.setdefault(unquote(k).lower(), unquote(v))
-    subject = (q.get("subject") or "Unsubscribe")[:200]
-    body = (q.get("body") or "Unsubscribe")[:2000]
+    subject = q.get("subject") or "Unsubscribe"
+    body = q.get("body") or "Unsubscribe"
     await _graph("POST", "/me/sendMail", json_body={
         "message": {"subject": subject, "body": {"contentType": "Text", "content": body},
-                    "toRecipients": [{"emailAddress": {"address": to}}]},
+                    "toRecipients": [{"emailAddress": {"address": to}}],
+                    "categories": [UNSUB_CATEGORY]},
         "saveToSentItems": True,
     })
     return {"sent": True, "to": to}
@@ -319,15 +322,18 @@ async def send_unsubscribe_mail(message_id: str) -> dict:
 @mcp.tool(annotations=READ_ONLY)
 async def list_sent_messages(top: int = 20) -> dict:
     """Your most recent sent emails with plain-text bodies (each cut to 1500
-    characters), for learning how you write."""
+    characters), for learning how you write. Unsubscribe emails, whose text the
+    newsletter sender wrote, are left out."""
     data = await _graph(
         "GET", "/me/mailFolders/sentitems/messages",
-        params={"$top": str(max(1, min(int(top), 40))), "$select": "subject,body,sentDateTime",
+        params={"$top": str(max(1, min(int(top), 40))), "$select": "subject,body,sentDateTime,categories",
                 "$orderby": "sentDateTime desc"},
         text_bodies=True,
     )
     out = []
     for m in data.get("value", []):
+        if UNSUB_CATEGORY in (m.get("categories") or []):
+            continue
         text = (m.get("body") or {}).get("content", "")
         text = re.split(r"\n\s*(From:|Van:|Von:|De:|-----Original Message-----)", text)[0]
         out.append({"subject": m.get("subject") or "", "sent": m.get("sentDateTime"), "body": text.strip()[:1500]})
