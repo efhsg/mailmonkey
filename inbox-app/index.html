@@ -181,6 +181,7 @@ const AUTO_DEFAULT = { reply: false };
 const TRIAGE_V = 5; // bump when the categories change, so older sorts are redone
 // What's new, newest first. Every feature that changes the app adds one entry on top (.claude/rules/workflow.md → Specs).
 const VERSIONS = [
+  { v: 9, date: '2026-12-13', text: 'When Unsubscribe fails because the Claude app still runs an old Outlook connector, the message tells you to restart the Claude app instead of saying Outlook could not be reached.' },
   { v: 8, date: '2026-12-13', text: 'Your voice shows which version you run and what each version changed. After an update you see a notice once.' },
   { v: 7, date: '2026-12-13', text: 'Newsletters get an Unsubscribe button: you see what MailMonkey will do, confirm, and it unsubscribes for you.' },
   { v: 6, date: '2026-12-13', text: 'No change in the app. New versions now come through a tested Loop that you accept before they go live.' },
@@ -886,6 +887,13 @@ async function unsubDo(m, r, A, who) {
   if (!openTab(url)) return 'The new tab was blocked, so nothing was opened or sent for ' + who + '.';
   return page ? 'Opened the unsubscribe page of ' + who + ' in a new tab: finish there.' : 'Opened the email from ' + who + ' in Gmail: finish there with Gmail\'s Unsubscribe button.';
 }
+// A connector started before its update lacks the new tools; if the mailbox still answers, only a restart of the Claude app helps.
+async function staleTool(e, A) {
+  const code = e && e.code;
+  if (A.key !== 'outlook' || !(code === 'server_not_connected' || code === 'server_not_found' || (code === 'tool_error' && /unknown tool|tool not found|no such tool/i.test(clean(e.message))))) return '';
+  try { await A.check(); } catch (x) { return ''; }
+  return 'the Outlook connector on this computer was updated, but the Claude app still runs the old one. Restart the Claude app to load it, then click Unsubscribe again.';
+}
 // Nothing goes out without the owner's click and a confirmed announcement; there is no Undo.
 async function unsubscribe(m) {
   if (st.unsub || !m.t || m.t.cat !== 'news' || isProtected(m)) return;
@@ -896,7 +904,7 @@ async function unsubscribe(m) {
     let routes;
     try { routes = await A.unsubRoutes(m); }
     catch (e) {
-      if (m.acct !== 'gmail' || !e || e.code !== 'tool_error') { meterFail([e]); toast('Could not check how to unsubscribe from ' + who + ': ' + why(e) + ' Nothing was sent.', false); return; }
+      if (m.acct !== 'gmail' || !e || e.code !== 'tool_error') { meterFail([e]); toast('Could not check how to unsubscribe from ' + who + ': ' + (await staleTool(e, A) || why(e)) + ' Nothing was sent.', false); return; }
       routes = [{ kind: 'gmail', noraw: true }];
     }
     if (!routes.length) { toast(who + ' gives no unsubscribe route in this email. Nothing was sent.', false); return; }
