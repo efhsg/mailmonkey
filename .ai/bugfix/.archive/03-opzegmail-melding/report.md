@@ -44,4 +44,43 @@ De melding van de mailroute (`inbox-app/index.html`, rond regel 885) zet het vol
 
 **Bewijs:** `sh scripts/check.sh` geeft PASS voor de app- en connectorsyntax. Geen kernfunctie verandert: er gaat nog steeds pas iets weg na klik en bevestiging, en `test/core.js` controleert de tekst van deze melding niet. Daarom heeft deze stap geen beschermd pad aangepast. Deze stap heeft de mock-suite en de acceptatiestap niet zelf uitgevoerd. De echte keuzes van Claude zijn niet getest.
 
-**Bestanden:** `inbox-app/index.html`, `.ai/bugfix/03-opzegmail-melding/report.md`.
+**Bestanden:** `inbox-app/index.html`, `.ai/bugfix/.archive/03-opzegmail-melding/report.md`.
+
+<!-- promptmanager-loop-run-trace run=539 -->
+### Runspoor looprun #539
+
+Dit runspoor vat het opgeslagen bewijs van looprun #539 in PromptManager samen. Het detailbewijs staat bij die run in PromptManager, met het runnummer als sleutel, voor zover bewaard en toegankelijk. Het spoor bevat geen controlelogs, prompts of streamuitvoer, bevat geen nieuw AI-oordeel en beoordeelt of wijzigt eerdere tekst in dit verslag niet.
+
+#### Run
+
+- Runnummer: 539
+- Keten: `Bugfix`
+- Branch: `delivery/run-539-03-opzegmail-melding` (bronbranch `main`)
+- Gecontroleerde versie van de geaccepteerde release: inhoud `c140cab1835c`, spec `081313aa987b`
+
+#### Release
+
+- Releasecommit: `7723981f6177`
+- Mergecommit: `c52c97ff237a`
+- Gedeployde commit: `c52c97ff237a`
+- Back-upverwijzing: `previous main ad05ebc`
+- Eerdere releases, afwijzingen en terugdraaiingen in deze run: geen
+
+#### Controles
+
+- Opdracht `sh scripts/check.sh`: uitkomst green, exitstatus 0, gecontroleerde versie inhoud `c140cab1835c`, spec `081313aa987b`
+- Opdracht `docker compose run --build --rm core`: uitkomst green, exitstatus 0, gecontroleerde versie inhoud `c140cab1835c`, spec `081313aa987b`
+- Eerdere controlerondes: 0
+
+#### Reviews
+
+- Reviewronde 1: rol `Bugfix: Review`, provider `codex`, model aangevraagd `gpt-6.3-astra`, uitgevoerd gpt-6.3-astra, oordeel PASS, score 10, gecontroleerde versie inhoud `c140cab1835c`, spec `081313aa987b`, bevindingen: geen bevindingen
+  - Tegelijk met de controles (item #9265): controles green in 25 s, review in 15 s
+
+#### Acceptatieproeven
+
+- Versie `7723981f6177`: AKKOORD
+
+#### Eigenaarsbesluiten
+
+- 2026-12-13 20:12:54: release geaccepteerd
