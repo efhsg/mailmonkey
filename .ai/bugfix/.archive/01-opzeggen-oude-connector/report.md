@@ -59,4 +59,44 @@
 
 **Bevinding voor de acceptatie:** `test/core.js` vangt de drie opzegtools af vóór de mock. Daardoor werkt `mock.failNext('get_unsubscribe', 'server_not_connected')` in de acceptatieomgeving niet: de aankondiging verschijnt meteen. Om de eerste acceptatiestap uit te voeren, moet de mock-wrapper in `test/core.js` `failNext` respecteren. Dat is een beschermd pad dat dit rapport niet noemt, dus deze stap heeft het niet gewijzigd.
 
-**Bestanden:** `inbox-app/index.html`, `.ai/bugfix/01-opzeggen-oude-connector/report.md` (alleen deze sectie).
+**Bestanden:** `inbox-app/index.html`, `.ai/bugfix/.archive/01-opzeggen-oude-connector/report.md` (alleen deze sectie).
+
+<!-- promptmanager-loop-run-trace run=532 -->
+### Runspoor looprun #532
+
+Dit runspoor vat het opgeslagen bewijs van looprun #532 in PromptManager samen. Het detailbewijs staat bij die run in PromptManager, met het runnummer als sleutel, voor zover bewaard en toegankelijk. Het spoor bevat geen controlelogs, prompts of streamuitvoer, bevat geen nieuw AI-oordeel en beoordeelt of wijzigt eerdere tekst in dit verslag niet.
+
+#### Run
+
+- Runnummer: 532
+- Keten: `Bugfix`
+- Branch: `delivery/run-532-01-opzeggen-oude-connector` (bronbranch `main`)
+- Gecontroleerde versie van de geaccepteerde release: inhoud `0a56d7dfa4b9`, spec `0ba436b9f046`
+
+#### Release
+
+- Releasecommit: `9ba3870772ad`
+- Mergecommit: `aabe2e7b2d41`
+- Gedeployde commit: `aabe2e7b2d41`
+- Back-upverwijzing: `previous main a038cef`
+- Eerdere releases, afwijzingen en terugdraaiingen in deze run: geen
+
+#### Controles
+
+- Opdracht `sh scripts/check.sh`: uitkomst green, exitstatus 0, gecontroleerde versie inhoud `0a56d7dfa4b9`, spec `0ba436b9f046`
+- Opdracht `docker compose run --build --rm core`: uitkomst green, exitstatus 0, gecontroleerde versie inhoud `0a56d7dfa4b9`, spec `0ba436b9f046`
+- Eerdere controlerondes: 0
+
+#### Reviews
+
+- Reviewronde 1: rol `Bugfix: Review`, provider `codex`, model aangevraagd `gpt-6.3-astra`, uitgevoerd gpt-6.3-astra, oordeel PASS, score 9, gecontroleerde versie inhoud `0a56d7dfa4b9`, spec `0ba436b9f046`, bevindingen: 1
+  - laag: De acceptatieomgeving onderschept get\_unsubscribe vóór de mock en retourneert direct de opzegroutes, waardoor mock.failNext de voorgeschreven fout niet kan opwekken en de herstartmelding daar niet verifieerbaar is.
+  - Tegelijk met de controles (item #9215): controles green in 26 s, review in 22 s
+
+#### Acceptatieproeven
+
+- Versie `9ba3870772ad`: AFKEUREN
+
+#### Eigenaarsbesluiten
+
+- 2026-12-13 17:42:07: release geaccepteerd
