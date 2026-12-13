@@ -31,8 +31,8 @@ Gezaghebbende checklist. `[x]` bewezen, `[ ]` open, `[!]` geblokkeerd.
 ## Fase 3: inrichting in PromptManager
 
 - [x] Fase 1 en 2 gepusht naar `origin/main` op 2026-12-11 (03bf5ec, akkoord eigenaar).
-- [ ] Projecttoelating: project 37 in `loop.projectIds` (PromptManager-config, nu `[36]`) —
-      aparte taak in het PromptManager-project.
+- [x] Projecttoelating: project 37 in `loop.projectIds` (PromptManager-config) — gezien als
+      `[36, 37]` bij de startcontrole van 2026-12-11 (zie AC-implloop1).
 - [x] Stackwissel Static → Compose: door de eigenaar gedaan, `project.stack` = compose (2026-12-11).
 - [x] Ontwikkelaar: bestaande rol Developer (id 58), aangemaakt na de spec, dekt Build en
       Triage; geen tweede ontwikkelaarsrol.
