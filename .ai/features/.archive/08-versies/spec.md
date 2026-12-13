@@ -1,6 +1,6 @@
 # Functionele specificatie: versies en wat is nieuw
 
-**Feature-map:** `.ai/features/08-versies/`
+**Feature-map:** `.ai/features/.archive/08-versies/`
 **Status:** accepted
 **Feature-slug:** versies
 **Aangemaakt:** 2026-12-13
