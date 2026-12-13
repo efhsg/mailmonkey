@@ -816,6 +816,9 @@ function proposeCleanup(m, from) {
   const days = [56, 28, 14, 7].find((d) => age > d);
   const sig = 'age>' + from + ':' + days;
   if ((st.profile.declinedIdeas || []).some((d) => d.sig === sig)) return;
+  // One archived mail is a weak basis: a card only when an earlier old mail in this lane was archived too.
+  // This archive is not logged yet: tidy logs it once the mailbox confirms it.
+  if (!Object.values(st.log).some((e) => e && e.kind && e.lane === from && ['done', 'archive'].includes(e.action) && e.age > days)) return;
   const now = st.msgs.filter((x) => x.id !== m.id && x.t && x.t.cat === from && ageDays(x) > days).length;
   const opt = { type: 'age', rule: { cat: from, days }, sig, explain: CATS[from] + ' mail older than ' + weeksLabel(days) + ' gets a Clean up button (Read & archive). Nothing happens without your click. ' + now + ' in your list now.' };
   st.idea = { token: {}, cat: from, from: addrOf(m), options: [opt] };
@@ -862,6 +865,7 @@ async function proposeRule(m, from, to, archived) {
     const sameSender = st.msgs.filter((x) => addrOf(x) === addrOf(m)), sameDomain = st.msgs.filter((x) => domainOf(x) === domainOf(m));
     const verb = ' goes to ' + CATS[to] + '.';
     const reach = (n, of, who) => of > 1 ? ' Fits ' + n + ' of ' + of + ' emails from ' + who + ' in your list.' : '';
+    const platform = noDomainRule(domainOf(m));
     for (const o of (out && Array.isArray(out.options) ? out.options : out ? [out] : []).slice(0, 3)) {
       let idea = null;
       if (o.type === 'match') {
@@ -876,8 +880,9 @@ async function proposeRule(m, from, to, archived) {
         idea = { type: 'sender', key: addrOf(m), explain: 'All mail from ' + addrOf(m) + verb + reach(sameSender.length, sameSender.length, 'this sender') };
       } else if (o.type === 'domain') {
         const d = String(o.match || domainOf(m)).toLowerCase().replace(/^@/, '');
-        if (d && !noDomainRule(d) && domainOf(m).endsWith(d)) idea = { type: 'domain', key: '@' + d, explain: 'All mail from ' + d + verb };
+        if (d.includes('.') && !noDomainRule(d) && (domainOf(m) === d || domainOf(m).endsWith('.' + d))) idea = { type: 'domain', key: '@' + d, explain: 'All mail from ' + d + verb };
       } else if (o.type === 'text' && o.text && String(o.text).length <= 160 && LEVEL(to) <= LEVEL(from)) idea = { type: 'text', text: String(o.text), explain: String(o.text) };
+      if (idea && platform && idea.type !== 'match') idea = null;
       if (idea && idea.type !== 'text') { const ev = ruleEvidence(Object.assign({ cat: to }, idea), now); if (ev.down && !ev.ok) idea = null; }
       if (idea && !opts.some((x) => x.explain === idea.explain)) opts.push(idea);
     }
@@ -907,7 +912,7 @@ function dismissIdea() {
   const i = st.idea; if (!i) return; st.idea = null;
   if (i.state) { renderList(); return; }
   delete st.profile.dismissedRules;
-  st.profile.declinedIdeas = (st.profile.declinedIdeas || []).concat(i.options.map((o) => ({ sig: ruleSig(o, i.cat), from: i.from, explain: o.explain.replace(/ (Fits|You still) .*$/, '') }))).slice(-200); saveProfile(); renderList();
+  st.profile.declinedIdeas = (st.profile.declinedIdeas || []).concat(i.options.map((o) => ({ sig: ruleSig(o, i.cat), from: i.from, explain: o.explain.replace(/ (Fits|You still) .*$/, '') }))); saveProfile(); renderList();
 }
 /* ---------- weekly rule round: the app counts patterns in the log and checks Claude's choice against its own count ---------- */
 // Lower means out of Urgent, Needs reply or Receipt: such a rule needs more certainty than one that sorts mail higher.
@@ -1033,7 +1038,7 @@ function weekDecide(n, add) {
   const list = st.profile.weekIdeas || [], i = list[n]; if (!i) return;
   st.profile.weekIdeas = list.filter((_, k) => k !== n);
   if (add) { applyRule(Object.assign({}, i, { explain: ruleLabel(i) })); return; }
-  st.profile.declinedIdeas = (st.profile.declinedIdeas || []).concat([{ sig: ruleSig(i, i.cat), from: i.key || (i.rule && i.rule.from) || '', explain: ruleLabel(i) }]).slice(-200);
+  st.profile.declinedIdeas = (st.profile.declinedIdeas || []).concat([{ sig: ruleSig(i, i.cat), from: i.key || (i.rule && i.rule.from) || '', explain: ruleLabel(i) }]);
   saveProfile(); render();
 }
 async function tidy(list, kind, auto, merge) {
