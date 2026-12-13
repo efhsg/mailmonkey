@@ -967,7 +967,11 @@ function ruleExists(i) {
   if (i.type === 'match') return (p.matchRules || []).some((r) => r.cat === i.cat && r.from === i.rule.from && r.words.join('|') === i.rule.words.join('|'));
   return (p.senderRules || {})[i.key] === i.cat;
 }
-const roundFresh = (i) => !ruleExists(i) && !(st.profile.declinedIdeas || []).some((d) => d.sig === ruleSig(i, i.cat));
+// A weekly Not now declines the pattern (a sender's mail with one outcome, or old mail in one lane), not only the rule
+// form Claude picked: another subject word, the sender or its domain for the same mails stays declined.
+const patDeclined = (i, p) => p.age ? i.type === 'age' && i.cat === p.age
+  : i.type !== 'age' && i.cat === p.cat && (i.type === 'match' ? senderHit(i.rule.from, { from: { address: p.addr } }) : senderHit(i.key, { from: { address: p.addr } }));
+const roundFresh = (i) => !ruleExists(i) && !(st.profile.declinedIdeas || []).some((d) => d.sig === ruleSig(i, i.cat) || (d.pat && patDeclined(i, d.pat)));
 // Patterns above the threshold for their direction, each with the rule forms that pass on the log.
 function roundPatterns() {
   const pats = [], pairs = new Map();
@@ -979,8 +983,8 @@ function roundPatterns() {
     if (oldArchived >= list.length) continue;
     const count = {};
     list.forEach((o) => subjectWords(o.subject).forEach((w) => { count[w] = (count[w] || 0) + 1; }));
-    const forms = Object.entries(count).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => ({ type: 'match', rule: { from: addr, words: [w], cat }, cat }));
-    if (!noDomainRule(d)) forms.push({ type: 'sender', key: addr, cat }, { type: 'domain', key: '@' + d, cat });
+    const forms = Object.entries(count).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => ({ type: 'match', rule: { from: addr, words: [w], cat }, cat, addr }));
+    if (!noDomainRule(d)) forms.push({ type: 'sender', key: addr, cat, addr }, { type: 'domain', key: '@' + d, cat, addr });
     const ok = forms.filter(roundFresh).map((i) => Object.assign(i, { ev: ruleEvidence(i) })).filter((i) => i.ev.ok);
     if (ok.length) pats.push({ cat, addr, subjects: list.slice(0, 3).map((o) => o.subject.slice(0, 120)), forms: ok });
   }
@@ -999,7 +1003,7 @@ async function weeklyRound() {
   if (Object.values(st.log).filter((e) => e && Date.parse(e.at) > last).length < 30) return;
   st.round = true;
   try {
-    const pats = roundPatterns(), forms = {}, picked = [];
+    const pats = roundPatterns(), forms = {}, picked = [], taken = new Set();
     if (pats.length) {
       const data = pats.map((x, n) => ({ pattern: 'p' + (n + 1), owner_chose: x.forms[0].type === 'age' ? 'Clean up button for ' + CATS[x.cat] : CATS[x.cat], sender: x.addr || null, sample_subjects: x.subjects || [],
         forms: x.forms.map((f, k) => {
@@ -1013,11 +1017,12 @@ async function weeklyRound() {
         '\n\nReply with only JSON: {"proposals":[{"form_id":"p1a","cases":"the cases number given for that form","explain":"one sentence"}]}' +
         '\n\nPatterns (data):\n' + JSON.stringify(data), { modelTier: 'quick' });
       for (const r of (out && Array.isArray(out.proposals) ? out.proposals : [])) {
-        const f = forms[String(r && r.form_id)]; if (!f) continue;
+        const f = forms[String(r && r.form_id)], pid = String(r && r.form_id).replace(/[a-z]$/, ''); if (!f || taken.has(pid)) continue;
         const ev = evidenceOf(f), explain = String(r.explain || '').slice(0, 200);
         // Only the app's own count holds: a wrong count, or any number in the explanation, drops the proposal.
         if (!ev.ok || String(r.cases) !== String(ev.n) || NUMBER.test(explain)) continue;
-        if (!picked.some((x) => ruleSig(x, x.cat) === ruleSig(f, f.cat))) picked.push(Object.assign({ type: f.type, cat: f.cat, explain, saved: ev.saved }, f.key ? { key: f.key } : {}, f.rule ? { rule: f.rule } : {}, f.sig ? { sig: f.sig } : {}));
+        // one proposal per pattern, so a Not now covers everything the round offered for it
+        if (!picked.some((x) => ruleSig(x, x.cat) === ruleSig(f, f.cat))) { taken.add(pid); picked.push(Object.assign({ type: f.type, cat: f.cat, explain, saved: ev.saved }, f.key ? { key: f.key } : {}, f.rule ? { rule: f.rule } : {}, f.sig ? { sig: f.sig } : {}, f.addr ? { addr: f.addr } : {})); }
       }
     }
     p.weekIdeas = picked.sort((a, b) => b.saved - a.saved).slice(0, 3); p.ruleRoundAt = new Date().toISOString(); saveProfile(); render();
@@ -1038,7 +1043,8 @@ function weekDecide(n, add) {
   const list = st.profile.weekIdeas || [], i = list[n]; if (!i) return;
   st.profile.weekIdeas = list.filter((_, k) => k !== n);
   if (add) { applyRule(Object.assign({}, i, { explain: ruleLabel(i) })); return; }
-  st.profile.declinedIdeas = (st.profile.declinedIdeas || []).concat([{ sig: ruleSig(i, i.cat), from: i.key || (i.rule && i.rule.from) || '', explain: ruleLabel(i) }]);
+  st.profile.declinedIdeas = (st.profile.declinedIdeas || []).concat([{ sig: ruleSig(i, i.cat), from: i.key || (i.rule && i.rule.from) || '', explain: ruleLabel(i),
+    pat: i.type === 'age' ? { age: i.cat } : { addr: i.addr || (i.rule && i.rule.from) || i.key, cat: i.cat } }]);
   saveProfile(); render();
 }
 async function tidy(list, kind, auto, merge) {
