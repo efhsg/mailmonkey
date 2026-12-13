@@ -38,3 +38,20 @@
 
 - De foutcode die de echte Claude-app stuurt voor een tool die de connector niet kent — die blijft onbekend tot hij in het echt optreedt; de mock bootst alleen na.
 - Nieuwe fixtures of extra controles in de kernsuite — de bug gaat over het nadoen van fouten, niet over meer dekking.
+
+## Reparatie
+
+**Oorzaak:** de drie opzegtools zaten niet in de mock zelf. `test/core.js` ving ze vooraf af in een omwikkeling van `callTool` en antwoordde zonder de mock te raadplegen, dus `state.failures` werd voor deze tools nooit gelezen.
+
+**Wijziging:**
+- `test/mock-claude.js`: `get_unsubscribe`, `unsubscribe_one_click` en `send_unsubscribe_mail` staan nu als gewone tools in de Outlook-server van de mock, met dezelfde antwoorden als voorheen (opzegheaders alleen voor ol-6 "This week in tech", een geslaagd opzegverzoek, een opzegmail naar `leave@unsub.weekly.example`). De twee opzegacties staan in `WRITES`. Ze lopen zo door hetzelfde pad als elke andere tool: aanroep vastleggen, `failNext` toepassen, schrijfactie vastleggen.
+- `test/core.js`: de omwikkeling van `callTool` en de constante `UNSUB` zijn weg; de controles zelf zijn niet veranderd.
+- `inbox-app/index.html` is niet gewijzigd, dus geen nieuwe versie.
+
+**Bewijs:**
+- `sh scripts/check.sh`: PASS app syntax, PASS connector syntax.
+- `docker compose run --build --rm core`: 5/5 kernfuncties slagen. Kernfunctie 1 meldt nog steeds 0 opzegverzoeken bij klik en Cancel en 1 na bevestiging.
+- Een los Node-script laadde `test/fixtures.js` en `test/mock-claude.js`. Daarin faalde de volgende aanroep na `mock.failNext(tool, 'server_not_connected')` voor elk van de drie tools met `server_not_connected`, en de aanroep daarna gaf weer het normale antwoord. Andere mail kreeg `{}`. Een mislukte aanroep kwam niet in `mock.writes`.
+- Het scenario uit Acceptatie in de browser (herstartmelding, daarna de aankondiging van versie 7) heeft deze stap niet gedraaid; dat blijft open. Claudes echte keuzes zijn niet getest: de mock bootst Claude na.
+
+**Bestanden:** `test/mock-claude.js`, `test/core.js`, `.ai/bugfix/02-mock-opzegfouten/report.md`.

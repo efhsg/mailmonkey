@@ -20,21 +20,9 @@
   ]).concat([...Array(4)].map((_, n) => entry('rp' + n, { app: 'other', src: 'claude', to: 'reply', from: 'Bank Alerts', addr: 'alerts@bank.example', subject: 'Invented reminder ' + 'abcd'[n] })))
     .concat([...Array(20)].map((_, n) => entry('rh' + n, { kind: 'handled', lane: 'keep', action: 'read', opened: true, from: 'Seed Reader', addr: 'reader@seed.example', subject: 'Invented note' })))) };
   // The mocked Claude has no answer for the round: pick the first form of each pattern with the app's own count.
-  // Unsubscribe headers for the invented newsletter "This week in tech" (ol-6); the mock has no unsubscribe tools.
-  const UNSUB = { list_unsubscribe: '<mailto:leave@unsub.weekly.example?subject=stop>, <https://unsub.weekly.example/u/1>', list_unsubscribe_post: 'List-Unsubscribe=One-Click' };
   const use = window.claude.use;
   window.claude.use = async (name) => {
     const x = await use(name);
-    if (name === 'mcp' && x && !x._unsub) {
-      const callTool = x.callTool.bind(x); x._unsub = true;
-      x.callTool = async (server, tool, input, opts) => {
-        if (!['get_unsubscribe', 'unsubscribe_one_click', 'send_unsubscribe_mail'].includes(tool)) return callTool(server, tool, input, opts);
-        m().state.calls.push({ server, tool, input });
-        if (tool === 'get_unsubscribe') return { payload: input.message_id === 'ol-6' ? UNSUB : {} };
-        m().state.writes.push({ server, tool, input });
-        return { payload: tool === 'send_unsubscribe_mail' ? { sent: true, to: 'leave@unsub.weekly.example' } : { unsubscribed: true } };
-      };
-    }
     if (name === 'sample' && x && !x._round) {
       const json = x.json; x._round = true;
       x.json = async (p, o) => {
