@@ -1,7 +1,7 @@
 # Functionele specificatie: implementatieloop
 
 **Feature-map:** `.ai/features/06-implementatieloop/`
-**Status:** draft
+**Status:** accepted
 **Feature-slug:** implloop
 **Aangemaakt:** 2026-12-10
 
