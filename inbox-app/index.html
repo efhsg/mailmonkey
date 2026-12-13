@@ -1656,7 +1656,11 @@ function renderUpd() {
   const el = $('#upd'); el.hidden = !st.updNote;
   el.innerHTML = st.updNote ? `<span>Updated to version ${VERSION.v}.</span><button type="button" class="btn chip primary" data-act="whatsnew">What's new</button><button type="button" class="btn chip" data-act="closeupd">Close</button>` : '';
 }
-function seenUpdate() { st.updNote = false; renderUpd(); queueWrite(verPath(), { seen: VERSION.v }); }
+// A failed save only means the notice shows again next time, so it stays silent (no storage error).
+function seenUpdate() {
+  st.updNote = false; renderUpd();
+  if (st.db && st.uid) { const p = verPath(); chains[p] = (chains[p] || Promise.resolve()).then(() => st.db.doc(p).set({ seen: VERSION.v })).catch(() => {}); }
+}
 function render() {
   const voice = location.hash === '#voice';
   $('#voice').hidden = !voice; $('#list').hidden = voice; $('#reader').hidden = voice;
