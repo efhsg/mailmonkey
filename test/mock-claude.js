@@ -8,7 +8,7 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const clone = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
   const WRITES = new Set(['update_messages', 'move_message', 'mark_read', 'label_thread', 'unlabel_thread', 'create_label',
-    'create_reply_draft', 'send_draft', 'create_draft', 'update_draft', 'send_message']);
+    'create_reply_draft', 'send_draft', 'create_draft', 'update_draft', 'send_message', 'unsubscribe_one_click', 'send_unsubscribe_mail']);
 
   // Error texts as the Claude desktop app sends them (the app matches on the 'cancelled' text).
   const MESSAGES = {
@@ -33,7 +33,11 @@
     send_draft: () => ({ ok: true }),
     mark_read: ({ message_id }) => ({ id: message_id }),
     move_message: ({ message_id }) => ({ id: message_id }),
-    update_messages: ({ updates }) => ({ results: updates.map((u) => ({ message_id: u.message_id, ok: true, id: u.message_id, error: '' })) })
+    update_messages: ({ updates }) => ({ results: updates.map((u) => ({ message_id: u.message_id, ok: true, id: u.message_id, error: '' })) }),
+    // Unsubscribe headers only for the invented newsletter "This week in tech" (ol-6).
+    get_unsubscribe: ({ message_id }) => (message_id === 'ol-6' ? { list_unsubscribe: '<mailto:leave@unsub.weekly.example?subject=stop>, <https://unsub.weekly.example/u/1>', list_unsubscribe_post: 'List-Unsubscribe=One-Click' } : {}),
+    unsubscribe_one_click: () => ({ unsubscribed: true }),
+    send_unsubscribe_mail: () => ({ sent: true, to: 'leave@unsub.weekly.example' })
   };
   const gmail = {
     search_threads: ({ query }) => (/in:sent/.test(query)
