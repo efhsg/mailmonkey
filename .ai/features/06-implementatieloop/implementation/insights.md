@@ -17,5 +17,5 @@
   blokkeert elke volgende release.
 - **Controleservice heet `core`, niet `test`.** `docker compose run --build --rm test` samen met
   `sh scripts/check.sh` activeert in PromptManager de AIMM-testdienstselector.
-- **Projecttoelating.** `loop.projectIds` in `yii/config/params.php` van PromptManager is nu
-  `[36]`; Mailmonkey is project 37.
+- **Projecttoelating.** `loop.projectIds` in `yii/config/params.php` van PromptManager is
+  `[36, 37]` sinds 2026-12-11; Mailmonkey is project 37.
