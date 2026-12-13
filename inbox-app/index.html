@@ -827,7 +827,8 @@ function parseMailto(u) {
   let to = ''; try { to = decodeURIComponent(path).split(',')[0].trim(); } catch (e) {}
   if (!/^[^@\s<>,;]+@[^@\s<>,;]+$/.test(to)) return null;
   query.split('&').forEach((kv) => { const i = kv.indexOf('='), k = (i < 0 ? kv : kv.slice(0, i)).toLowerCase();
-    if (!(k in q)) try { q[k] = decodeURIComponent((i < 0 ? '' : kv.slice(i + 1)).replace(/\+/g, ' ')); } catch (e) {} });
+    // RFC 6068: '+' in a mailto address is a literal plus, not a space
+    if (!(k in q)) try { q[k] = decodeURIComponent(i < 0 ? '' : kv.slice(i + 1)); } catch (e) {} });
   return { to, subject: (q.subject || 'Unsubscribe').slice(0, 200), body: (q.body || 'Unsubscribe').slice(0, 2000) };
 }
 // Routes in the spec's order: one-click (Outlook only), unsubscribe email, then the page (Outlook) or Gmail itself
@@ -892,8 +893,8 @@ async function unsubscribe(m) {
       try { toast(await unsubDo(m, r, A, who), false); return; }
       catch (e) {
         meterFail([e]);
-        // a sender that refuses or does not answer the one-click request: offer the next route, after a new confirmation
-        if (r.kind === 'oneclick' && e && e.code === 'tool_error' && mcpProblem(e, A).state === 'ok' && routes[i + 1]) { before = 'The one-click request did not work: ' + why(e) + ' '; continue; }
+        // a sender that refuses or does not answer the one-click request (any HTTP status, 401 included): offer the next route, after a new confirmation
+        if (r.kind === 'oneclick' && e && e.code === 'tool_error' && /^The sender /.test(clean(e.message)) && routes[i + 1]) { before = 'The one-click request did not work: ' + why(e) + ' '; continue; }
         toast('Could not unsubscribe from ' + who + ': ' + why(e), false); return;
       }
     }

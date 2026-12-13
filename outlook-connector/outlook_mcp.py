@@ -24,7 +24,7 @@ import stat
 import sys
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
 import httpx
 import msal
@@ -302,7 +302,10 @@ async def send_unsubscribe_mail(message_id: str) -> dict:
     to = unquote(u.path).split(",")[0].strip()
     if not MAILTO_RE.match(to):
         raise ToolError("The unsubscribe email address in this message is not valid.")
-    q = {k.lower(): v[0] for k, v in parse_qs(u.query).items()}
+    q: dict = {}
+    for kv in u.query.split("&"):  # RFC 6068: '+' is a literal plus, so no form decoding
+        k, _, v = kv.partition("=")
+        q.setdefault(unquote(k).lower(), unquote(v))
     subject = (q.get("subject") or "Unsubscribe")[:200]
     body = (q.get("body") or "Unsubscribe")[:2000]
     await _graph("POST", "/me/sendMail", json_body={
