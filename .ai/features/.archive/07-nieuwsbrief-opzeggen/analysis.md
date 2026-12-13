@@ -1,6 +1,6 @@
 # Analyse: nieuwsbrief opzeggen
 
-**Feature-map:** `.ai/features/07-nieuwsbrief-opzeggen/`
+**Feature-map:** `.ai/features/.archive/07-nieuwsbrief-opzeggen/`
 **Status:** analyse, voorloper van de spec
 **Aangemaakt:** 2026-12-12
 **Bron:** strategisch intakegesprek met de eigenaar; backlogpunt A1 in `.ai/design/FEATURES.md`
@@ -76,4 +76,4 @@ De knop staat niet direct naast Read & archive, omdat opzeggen niet terug kan en
 
 ## 9. Vervolg
 
-Spec schrijven in `.ai/features/07-nieuwsbrief-opzeggen/spec.md`. Begin met V1 en V2 in de desktop-app, omdat die bepalen of Gmail in de eerste versie meedoet.
+Spec schrijven in `.ai/features/.archive/07-nieuwsbrief-opzeggen/spec.md`. Begin met V1 en V2 in de desktop-app, omdat die bepalen of Gmail in de eerste versie meedoet.

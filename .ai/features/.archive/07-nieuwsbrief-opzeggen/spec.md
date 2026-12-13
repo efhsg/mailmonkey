@@ -1,6 +1,6 @@
 # Functionele specificatie: nieuwsbrief opzeggen
 
-**Feature-map:** `.ai/features/07-nieuwsbrief-opzeggen/`
+**Feature-map:** `.ai/features/.archive/07-nieuwsbrief-opzeggen/`
 **Status:** accepted
 **Feature-slug:** opzeggen
 **Aangemaakt:** 2026-12-12
