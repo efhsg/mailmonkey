@@ -89,6 +89,9 @@ Manager page reaches the connector as `host:outlook`.
 | `update_messages` | Marks read/unread and moves many messages in one call |
 | `move_message` | Moves a message to Archive, back to the Inbox, or to a folder such as Job |
 | `ensure_folder` | Creates a top-level folder such as Job if it is missing |
+| `get_unsubscribe` | Reads a message's unsubscribe headers (`List-Unsubscribe`, `List-Unsubscribe-Post`) |
+| `unsubscribe_one_click` | Sends the one-click unsubscribe request that a message's own headers offer, only when you confirm Unsubscribe |
+| `send_unsubscribe_mail` | Sends the unsubscribe email to the address in a message's own headers, only when you confirm Unsubscribe |
 
 It can't delete mail, forward mail, or change settings. Archiving moves mail to the Archive folder, where it stays.
 
