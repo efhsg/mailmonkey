@@ -479,12 +479,14 @@ const isLate = (e) => (HIGH.includes(e.to) && RANK(e.to) < RANK(e.app)) || (e.to
 // Keys come from these fixed lists only, never from mail.
 const BTN = { sort: 'Sort now', apply: 'Show new sort', file: 'Move to suggested folder', fileother: 'Move to another folder', done: 'Read & archive',
   read: 'Mark as read', unread: 'Mark as unread', archive: 'Archive, keep unread', nevermiss: 'Must never miss', setcat: 'Change category',
-  full: 'Show full message', again: 'Draft or Regenerate', tone: 'Shorter, More formal or Warmer', save: 'Save to drafts', send: 'Send', discard: 'Discard draft',
+  full: 'Show full message', again: 'Draft or Regenerate', 'tone-shorter': 'Shorter', 'tone-more formal': 'More formal', 'tone-warmer': 'Warmer', save: 'Save to drafts', send: 'Send', discard: 'Discard draft',
   'bulk-file': 'Move all', 'bulk-done': 'Read & archive all', 'bulk-read': 'Mark all as read', 'bulk-archive': 'Archive all', 'bulk-stale': 'Clean up',
   finish: 'Finish', undo: 'Undo', addidea: 'Add rule idea', dismissidea: 'Not now on a rule idea', weekadd: 'Add in weekly review', weekno: 'Not now in weekly review' };
 const UNDOABLE = ['file', 'fileother', 'done', 'read', 'archive', 'bulk-file', 'bulk-done', 'bulk-read', 'bulk-archive', 'bulk-stale'];
 const NEVER_USED_SKIP = ['undo', 'send', 'setcat'];
-const FAIL = { needs_click: 'Needed Finish', cancelled: 'Declined in Claude', tool_error: 'Mail service error', server_not_connected: 'Not connected', server_not_found: 'Not connected',
+const FAIL = { needs_click: 'Needed Finish', rate_limited: 'Claude busy or at its limit', refused: 'Claude declined', session_expired: 'Claude sign-in expired',
+  invalid_json: 'Claude answer unreadable', not_granted: 'Claude not allowed', sampling_disabled: 'Claude not allowed', not_declared: 'Claude not allowed',
+  capability_disabled: 'Claude not allowed', capability_removed: 'Claude not allowed', cancelled: 'Declined in Claude', tool_error: 'Mail service error', server_not_connected: 'Not connected', server_not_found: 'Not connected',
   needs_reauth: 'Reconnect needed', not_in_manifest: 'Not allowed', approval_required: 'Not allowed', held_export: 'Blocked', other: 'Other error' };
 const failType = (e) => needsClick(e) ? 'needs_click' : FAIL[e && e.code] ? e.code : 'other';
 function weekOf(t) {
@@ -493,7 +495,7 @@ function weekOf(t) {
   return d.getFullYear() + '-W' + String(1 + Math.round(((d - w1) / DAY - 3 + (w1.getDay() + 6) % 7) / 7)).padStart(2, '0');
 }
 const metPath = () => `data/users/${st.uid}/metrics`;
-let metOps = [], metLoading = null, metGen = 0, metSince = null; // metOps: counts made before the stored totals were read
+let metOps = [], metLoading = null, metGen = 0; // metOps: counts made before the stored totals were read
 function loadMet() {
   if (st.metOk) return Promise.resolve(true);
   if (!st.db || !st.uid) { st.metOk = true; return Promise.resolve(true); }
@@ -501,7 +503,7 @@ function loadMet() {
   return metLoading || (metLoading = Promise.race([st.db.doc(metPath()).get(), new Promise((_, no) => setTimeout(no, 10000))]).then((d) => {
     if (gen !== metGen) return st.metOk;
     const x = (d && d.exists && d.data()) || {};
-    st.met = x.weeks || {}; metSince = typeof x.since === 'number' ? x.since : null;
+    st.met = x.weeks || {};
     const ops = metOps; metOps = []; ops.forEach((f) => f()); st.metOk = true;
     if (ops.length) saveMet();
     return true;
@@ -521,13 +523,13 @@ function metFromLog() {
 function saveMet() {
   metFromLog();
   Object.keys(st.met).sort().slice(0, -25).forEach((k) => { delete st.met[k]; });
-  queueWrite(metPath(), { weeks: st.met, since: metSince });
+  queueWrite(metPath(), { weeks: st.met });
 }
 // Counting never stops a mail action: a failed save is retried with the next count.
 function meter(f) {
   try {
-    const wk = weekOf(Date.now()), now = Date.now();
-    const op = () => { if (metSince == null) metSince = now; f(st.met[wk] = st.met[wk] || {}); };
+    const wk = weekOf(Date.now());
+    const op = () => f(st.met[wk] = st.met[wk] || {});
     op();
     if (st.metOk) saveMet(); else { metOps.push(op); loadMet(); }
   } catch (e) {}
@@ -653,12 +655,12 @@ async function writeDraft(m, fresh) {
 async function sortNow() {
   if (st.sorting || !st.mcp || !okAccts().length) return;
   st.sorting = true; st.removed = new Set(); renderHeader(); updateBar();
-  const current = new Map(st.msgs.map((m) => [m.id, m])), fetched = [], problems = [];
+  const current = new Map(st.msgs.map((m) => [m.id, m])), fetched = [], problems = [], errs = [];
   const limit = [20, 50, 100, 200].includes(+st.profile.limit) ? +st.profile.limit : 20;
   for (const a of okAccts()) {
     setStatus('Fetching unread ' + a.label + ' mail…', true);
     try { fetched.push(...(await a.list(limit, (n) => setStatus('Fetching unread ' + a.label + ' mail (' + n + ' of up to ' + limit + ')…', true)))); }
-    catch (e) { const p = mcpProblem(e, a); if (p.state !== 'ok') { a.state = p.state; a.note = p.text; } problems.push(a.label + ': ' + (p.text || 'needs attention')); }
+    catch (e) { errs.push(e); const p = mcpProblem(e, a); if (p.state !== 'ok') { a.state = p.state; a.note = p.text; } problems.push(a.label + ': ' + (p.text || 'needs attention')); }
   }
   try {
     // Work on a separate list: what is on screen does not change until the person chooses to show it.
@@ -679,8 +681,8 @@ async function sortNow() {
     meter((w) => { w.sorts = (w.sorts || 0) + 1; w.sortMails = (w.sortMails || 0) + list.length; });
     if (!st.msgs.length || (!fresh && !gone && !changed)) applyPending();
     else setStatus(problems.length ? problems.join(' · ') : 'New sort ready. Show it when you like.');
-  } catch (e) { setStatus(sampleProblem(e) || 'Something went wrong. Try again.'); }
-  finally { st.sorting = false; st.lastSorted = new Date(); renderHeader(); updateBar(); }
+  } catch (e) { errs.push(e); setStatus(sampleProblem(e) || 'Something went wrong. Try again.'); }
+  finally { meterFail(errs); st.sorting = false; st.lastSorted = new Date(); renderHeader(); updateBar(); }
 }
 function applyPending(fromClick) {
   const p = st.pending; if (!p) return; st.pending = null; st.celebrate = false;
@@ -769,7 +771,7 @@ async function rewrite(m, how) {
       const { text } = await st.sample('Rewrite this email reply to be ' + how + '. Keep every fact and every [TODO: ...] placeholder, keep the same language and sign-off. Reply with only the rewritten email.\n\n"""\n' + m.draft + '\n"""', { modelTier: 'quick', cache: false });
       m.draft = text.trim(); saveMsg(m);
     }
-  } catch (e) { st.rowNote[m.id] = sampleProblem(e) || mcpProblem(e, ACCTS[m.acct]).text; }
+  } catch (e) { meterFail([e]); st.rowNote[m.id] = sampleProblem(e) || mcpProblem(e, ACCTS[m.acct]).text; }
   finally { st.busy = false; render(); }
 }
 async function saveDraft(m) {
@@ -1226,7 +1228,7 @@ async function learnStyle() {
     p.examples = (Array.isArray(out.examples) ? out.examples : []).map((x) => String(x).slice(0, 600)).slice(0, 3);
     if (!p.signature && out.sign_off) p.signature = String(out.sign_off).slice(0, 80);
     p.learnedAt = new Date().toISOString(); saveProfile(); setStatus('Learned from ' + bodies.length + ' sent email' + (bodies.length === 1 ? '' : 's') + '.');
-  } catch (e) { setStatus((e && e.code && sampleProblem(e)) || 'Could not learn from sent mail.'); }
+  } catch (e) { meterFail([e]); setStatus((e && e.code && sampleProblem(e)) || 'Could not learn from sent mail.'); }
   finally { st.busy = false; renderVoice(); }
 }
 /* ---------- compare sorting: standard against candidate on the sort set, only on the owner's click ---------- */
@@ -1234,7 +1236,7 @@ async function compareSorting() {
   const cur = activeVariant(), cand = candidateOf();
   if ((st.cmp && st.cmp.running) || !cand || !st.ai) return;
   const c = st.cmp = { running: true, cur, cand, done: 0, total: 0, got: { cur: {}, cand: {} } }; renderCmp();
-  if (!(await loadSet()) || !(await loadLog())) { Object.assign(c, { running: false, stopped: 'Your saved choices could not be loaded.' }); renderCmp(); return; }
+  if (!(await loadSet()) || !(await loadLog())) { meterFail([{ code: 'other' }]); Object.assign(c, { running: false, stopped: 'Your saved choices could not be loaded.' }); renderCmp(); return; }
   const all = Object.values(st.set).filter((e) => e && CATS[e.cat]).map((e) => ({ id: e.ref, ref: e.ref, e, from: { name: e.from, address: e.addr }, subject: e.subject, received: e.received, preview: e.preview }));
   // a mail that is an example in either prompt would be judged on its own answer, so it does not count for the scores
   const ex = { cur: pickExamples(all, cur), cand: pickExamples(all, cand) };
@@ -1252,7 +1254,7 @@ async function compareSorting() {
       }
       c.done = Math.min(i + 25, mails.length); renderCmp();
     }
-  } catch (e) { c.stopped = sampleProblem(e) || 'Claude could not answer just now.'; }
+  } catch (e) { meterFail([e]); c.stopped = sampleProblem(e) || 'Claude could not answer just now.'; }
   c.running = false;
   if (st.cmp === c) { Object.assign(c, cmpScore(c)); renderCmp(); }
   setStatus(c.stopped ? 'Compare sorting stopped.' : 'Compare sorting finished.');
@@ -1480,7 +1482,7 @@ function metHtml() {
     + row('Corrections', (w) => sum(w, 'dir'))
     + keysOf('dir').map((k) => k.split('>')).filter(([a, b]) => CATS[a] && CATS[b]).map(([a, b]) => row('· ' + CATS[a] + ' → ' + CATS[b], (w) => (w.dir || {})[a + '>' + b] || 0)).join('')
     + btns.map((b) => row('Button: ' + BTN[b], (w) => { const n = (w.use || {})[b] || 0; return n + (UNDOABLE.includes(b) && n ? ' · ' + pct((w.undo || {})[b] || 0, n) + ' undone' : ''); })).join('');
-  const weeks4 = metSince != null && Date.now() - metSince >= 28 * DAY;
+  const weeks4 = W.length >= 4; // four weeks with use; weeks without use have no total
   const unused = Object.keys(BTN).filter((b) => !NEVER_USED_SKIP.includes(b) && !W.some((w) => (w.use || {})[b]));
   return `<section class="card"><h2 style="font-size:18px">Measurements</h2>
       <span class="note">Where the app gets in your way, per calendar week: only counts, never senders, subjects or mail text. Late catches count as in Late catches, by the week of your latest choice. Weeks without use are left out.</span>
@@ -1543,7 +1545,7 @@ function btnName(b, m) {
   if (b.id === 'toastRetry') return 'finish';
   if (d.bulk) return 'bulk-' + d.bulk;
   if (d.setcat) return 'setcat';
-  if (d.tone) return 'tone';
+  if (d.tone) return 'tone-' + d.tone;
   if (d.weekadd) return 'weekadd';
   if (d.weekno) return 'weekno';
   if (d.act === 'file') return m && m.t && d.folder === m.t.cat ? 'file' : 'fileother';
@@ -1569,7 +1571,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
   else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction and handled-mail record the app keeps, including the late catches, the measurements, the sort set for Compare sorting and your Must never miss list. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null;
     st.set = {}; setOps = []; st.setOk = true; setGen++; setLoading = null; st.cmp = null; delete st.profile.weekIdeas; saveProfile(); if (undo) undo.items.forEach((x) => { delete x._logUndo; delete x._evUndo; delete x._setUndo; }); saveLog(); queueWrite(setPath(), { items: {} });
-    st.met = {}; metOps = []; metSince = null; st.metOk = true; metGen++; metLoading = null; st.shownAt = null; queueWrite(metPath(), { weeks: {}, since: null }); renderVoice(); });
+    st.met = {}; metOps = []; st.metOk = true; metGen++; metLoading = null; st.shownAt = null; queueWrite(metPath(), { weeks: {} }); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
@@ -1609,7 +1611,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.act === 'save') doSave(m);
   else if (b.dataset.act === 'send') doSend(m);
   else if (b.dataset.act === 'discard') { m.draft = ''; if (m.t) m.t.needsReply = false; saveMsg(m); render(); }
-  else if (b.dataset.act === 'full') { m._opened = true; fullBody(m).then(render, (er) => { st.rowNote[m.id] = mcpProblem(er, ACCTS[m.acct]).text; render(); }); }
+  else if (b.dataset.act === 'full') { m._opened = true; fullBody(m).then(render, (er) => { meterFail([er]); st.rowNote[m.id] = mcpProblem(er, ACCTS[m.acct]).text; render(); }); }
 });
 $('#sortBtn').addEventListener('click', () => { meterUse('sort'); sortNow(); });
 $('#limit').addEventListener('change', (e) => { st.profile.limit = +e.target.value; saveProfile(); setStatus('Next Sort now fetches up to ' + e.target.value + ' unread emails per inbox.'); });
