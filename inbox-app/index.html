@@ -186,7 +186,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const safeUrl = (u) => (typeof u === 'string' && u.startsWith('https://')) ? u : '';
 const $ = (s) => document.querySelector(s);
 const st = { msgs: [], sel: null, acct: 'all', cat: 'all', profile: structuredClone(DEFAULT_PROFILE), busy: false,
-  mcp: null, sample: null, db: null, uid: null, ai: true, rowNote: {}, log: {}, set: {}, cmp: null };
+  mcp: null, sample: null, db: null, uid: null, ai: true, rowNote: {}, log: {}, set: {}, met: {}, cmp: null };
 const RO = { cache: { staleTime: 36e5, gcTime: 864e5 } }, NC = { cache: false };
 const call = (server, tool, input, opts) => st.mcp.callTool(server, tool, input, opts || NC).then((r) => r.payload);
 const clean = (m) => String(m || '').replace(/^Error executing tool \w+: /, '');
@@ -381,7 +381,7 @@ function loadLog() {
   }, () => false).finally(() => { logLoading = null; }));
 }
 function saveLog() {
-  if (st.logOk) queueWrite(logPath(), { items: st.log });
+  if (st.logOk) { queueWrite(logPath(), { items: st.log }); if (st.metOk && Object.keys(st.met).length) saveMet(); } // late catches per week follow the log
   else loadLog().then((ok) => { if (!ok) setStatus('Could not save to your private storage. Changes stay until you reload.'); });
 }
 // Where the app had put this mail before the owner's first correction, and whether Claude or a rule put it there.
@@ -475,6 +475,66 @@ function dropNeverMiss(s, k) { if (!s[k]) return; if (s[k].sure) s[k].nm = false
 const RANK = (c) => c === 'urgent' ? 0 : c === 'reply' ? 1 : 2;
 // A late catch: mail the owner had to move up to Urgent or Needs reply, or to Receipt from a lane nobody watches.
 const isLate = (e) => (HIGH.includes(e.to) && RANK(e.to) < RANK(e.app)) || (e.to === 'receipt' && ['other', 'fyi', 'news'].includes(e.app));
+/* ---------- measurements: one total per calendar week, numbers only, so they are safe to share ---------- */
+// Keys come from these fixed lists only, never from mail.
+const BTN = { sort: 'Sort now', apply: 'Show new sort', file: 'Move to suggested folder', fileother: 'Move to another folder', done: 'Read & archive',
+  read: 'Mark as read', unread: 'Mark as unread', archive: 'Archive, keep unread', nevermiss: 'Must never miss', setcat: 'Change category',
+  full: 'Show full message', again: 'Draft or Regenerate', tone: 'Shorter, More formal or Warmer', save: 'Save to drafts', send: 'Send', discard: 'Discard draft',
+  'bulk-file': 'Move all', 'bulk-done': 'Read & archive all', 'bulk-read': 'Mark all as read', 'bulk-archive': 'Archive all', 'bulk-stale': 'Clean up',
+  finish: 'Finish', undo: 'Undo', addidea: 'Add rule idea', dismissidea: 'Not now on a rule idea', weekadd: 'Add in weekly review', weekno: 'Not now in weekly review' };
+const UNDOABLE = ['file', 'fileother', 'done', 'read', 'archive', 'bulk-file', 'bulk-done', 'bulk-read', 'bulk-archive', 'bulk-stale'];
+const NEVER_USED_SKIP = ['undo', 'send', 'setcat'];
+const FAIL = { needs_click: 'Needed Finish', cancelled: 'Declined in Claude', tool_error: 'Mail service error', server_not_connected: 'Not connected', server_not_found: 'Not connected',
+  needs_reauth: 'Reconnect needed', not_in_manifest: 'Not allowed', approval_required: 'Not allowed', held_export: 'Blocked', other: 'Other error' };
+const failType = (e) => needsClick(e) ? 'needs_click' : FAIL[e && e.code] ? e.code : 'other';
+function weekOf(t) {
+  const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
+  const w1 = new Date(d.getFullYear(), 0, 4);
+  return d.getFullYear() + '-W' + String(1 + Math.round(((d - w1) / DAY - 3 + (w1.getDay() + 6) % 7) / 7)).padStart(2, '0');
+}
+const metPath = () => `data/users/${st.uid}/metrics`;
+let metOps = [], metLoading = null, metGen = 0, metSince = null; // metOps: counts made before the stored totals were read
+function loadMet() {
+  if (st.metOk) return Promise.resolve(true);
+  if (!st.db || !st.uid) { st.metOk = true; return Promise.resolve(true); }
+  const gen = metGen;
+  return metLoading || (metLoading = Promise.race([st.db.doc(metPath()).get(), new Promise((_, no) => setTimeout(no, 10000))]).then((d) => {
+    if (gen !== metGen) return st.metOk;
+    const x = (d && d.exists && d.data()) || {};
+    st.met = x.weeks || {}; metSince = typeof x.since === 'number' ? x.since : null;
+    const ops = metOps; metOps = []; ops.forEach((f) => f()); st.metOk = true;
+    if (ops.length) saveMet();
+    return true;
+  }, () => false).finally(() => { metLoading = null; }));
+}
+// Late catches and corrections per direction come from the correction log, by the week of the owner's latest choice.
+function metFromLog() {
+  if (!st.logOk) return;
+  Object.values(st.met).forEach((w) => { w.late = 0; w.dir = {}; });
+  Object.values(st.log).forEach((e) => {
+    if (!e || e.kind || !CATS[e.app] || !CATS[e.to] || e.app === e.to) return;
+    const w = st.met[weekOf(Date.parse(e.at))]; if (!w) return;
+    if (isLate(e)) w.late++;
+    w.dir[e.app + '>' + e.to] = (w.dir[e.app + '>' + e.to] || 0) + 1;
+  });
+}
+function saveMet() {
+  metFromLog();
+  Object.keys(st.met).sort().slice(0, -25).forEach((k) => { delete st.met[k]; });
+  queueWrite(metPath(), { weeks: st.met, since: metSince });
+}
+// Counting never stops a mail action: a failed save is retried with the next count.
+function meter(f) {
+  try {
+    const wk = weekOf(Date.now()), now = Date.now();
+    const op = () => { if (metSince == null) metSince = now; f(st.met[wk] = st.met[wk] || {}); };
+    op();
+    if (st.metOk) saveMet(); else { metOps.push(op); loadMet(); }
+  } catch (e) {}
+}
+const bump = (w, group, k, n) => { w[group] = w[group] || {}; w[group][k] = (w[group][k] || 0) + (n || 1); };
+const meterUse = (b) => { if (BTN[b]) meter((w) => bump(w, 'use', b)); };
+const meterFail = (errs) => { const ts = [...new Set(errs.map(failType))]; if (ts.length) meter((w) => ts.forEach((t) => bump(w, 'fail', t))); };
 
 /* ---------- errors ---------- */
 function mcpProblem(e, acct) {
@@ -616,6 +676,7 @@ async function sortNow() {
     const fresh = list.filter((m) => !current.has(m.id)).length, gone = st.msgs.filter((m) => !ids.has(m.id)).length;
     const changed = list.filter((m) => current.has(m.id) && m._t && m.t && m.t.cat !== m._t.cat).length;
     st.pending = { list, fresh, gone, changed, problems };
+    meter((w) => { w.sorts = (w.sorts || 0) + 1; w.sortMails = (w.sortMails || 0) + list.length; });
     if (!st.msgs.length || (!fresh && !gone && !changed)) applyPending();
     else setStatus(problems.length ? problems.join(' · ') : 'New sort ready. Show it when you like.');
   } catch (e) { setStatus(sampleProblem(e) || 'Something went wrong. Try again.'); }
@@ -635,6 +696,7 @@ function applyPending(fromClick) {
   if (!inAcctNow.length && st.msgs.length === 0 && p.list.length) st.celebrate = true;
   if (location.hash === '#voice') location.hash = '#inbox';
   const v = visible(); st.sel = v[0] && v[0].id;
+  if (st.msgs.length && !st.shownAt) st.shownAt = Date.now();
   render();
   setStatus(p.problems.length ? p.problems.join(' · ') : st.msgs.length ? 'Sorted · ' + st.msgs.filter((m) => !m.read).length + ' unread' : 'No unread mail. Nice.');
   draftInBackground();
@@ -717,7 +779,7 @@ async function saveDraft(m) {
 async function doSave(m) {
   if (st.busy) return; st.busy = true; render();
   try { await saveDraft(m); st.rowNote[m.id] = 'ok:Saved in your ' + ACCTS[m.acct].label + ' drafts.'; }
-  catch (e) { st.rowNote[m.id] = mcpProblem(e, ACCTS[m.acct]).text || 'Could not save the draft.'; }
+  catch (e) { meterFail([e]); st.rowNote[m.id] = mcpProblem(e, ACCTS[m.acct]).text || 'Could not save the draft.'; }
   finally { st.busy = false; render(); }
 }
 function confirmSend(m) {
@@ -733,7 +795,7 @@ async function doSend(m) {
     await ACCTS[m.acct].send(m);
     m.sent = true; saveMsg(m); st.rowNote[m.id] = 'ok:Sent.';
     logEvent(m, eventKind(m, 'send'), 'send', opened);
-  } catch (e) { st.rowNote[m.id] = (mcpProblem(e, ACCTS[m.acct]).text || 'Could not send.') + ' Check your ' + ACCTS[m.acct].label + ' drafts and sent mail before trying again.'; }
+  } catch (e) { meterFail([e]); st.rowNote[m.id] = (mcpProblem(e, ACCTS[m.acct]).text || 'Could not send.') + ' Check your ' + ACCTS[m.acct].label + ' drafts and sent mail before trying again.'; }
   finally { st.busy = false; render(); }
 }
 let undo = null, toastTimer;
@@ -1047,7 +1109,9 @@ function weekDecide(n, add) {
     pat: i.type === 'age' ? { age: i.cat } : { addr: i.addr || (i.rule && i.rule.from) || i.key, cat: i.cat } }]);
   saveProfile(); render();
 }
+let actBtn = null; // the button that started the next tidy, for its Undo rate
 async function tidy(list, kind, auto, merge) {
+  const btn = actBtn; actBtn = null;
   if (st.busy || !list.length) return;
   st.busy = true; render();
   const pos = visible().findIndex((m) => m.id === st.sel);
@@ -1068,10 +1132,12 @@ async function tidy(list, kind, auto, merge) {
   const v = visible(); if (!v.some((m) => m.id === st.sel)) st.sel = v.length ? v[Math.min(Math.max(pos, 0), v.length - 1)].id : null;
   const moved = kind !== 'read' && advanceIfEmpty();
   if (merge && undo && undo.kind === kind) undo.items = undo.items.concat(ok);
-  else undo = ok.length ? { kind, items: ok } : null;
+  else undo = ok.length ? { kind, items: ok, btn } : null;
   st.busy = false; render();
   const later = failed.filter((f) => needsClick(f[1])).map((f) => f[0]), other = failed.filter((f) => !needsClick(f[1]));
-  st.retry = later.length ? { kind, items: later } : null;
+  // after Finish the same refusal is not a second failed action
+  meterFail((merge ? other : failed).map((f) => f[1]));
+  st.retry = later.length ? { kind, items: later, btn } : null;
   const err = (other.length ? ' ' + other.length + ' failed: ' + (mcpProblem(other[0][1], ACCTS[other[0][0].acct]).text || 'try again') : '')
     + (later.length ? ' ' + later.length + ' Outlook email' + (later.length > 1 ? 's need' : ' needs') + ' one more click: press Finish.' : '');
   const saved = ok.filter((x) => x._savedOnMove).length;
@@ -1083,7 +1149,11 @@ async function tidy(list, kind, auto, merge) {
 }
 function inAcct() { return st.msgs.filter((m) => st.acct === 'all' || m.acct === st.acct); }
 function advanceIfEmpty() {
-  if (!inAcct().length) { st.celebrate = true; st.cat = 'all'; st.sel = null; setStatus('All done!'); return true; }
+  if (!inAcct().length) {
+    st.celebrate = true; st.cat = 'all'; st.sel = null; setStatus('All done!');
+    const t0 = st.shownAt; if (t0 && !st.msgs.length) { st.shownAt = null; meter((w) => { w.done = (w.done || 0) + 1; w.doneMs = (w.doneMs || 0) + (Date.now() - t0); }); }
+    return true;
+  }
   st.celebrate = false;
   if (st.cat === 'all' || visible().length) return false;
   const keys = Object.keys(CATS), i = keys.indexOf(st.cat);
@@ -1114,13 +1184,15 @@ function setCategory(m, cat, always) {
 async function markUnread(m) {
   if (st.busy) return; st.busy = true; render();
   try { const r = await runKind([m], 'read', false, () => {}); if (r.failed.length) throw r.failed[0][1]; m.read = false; }
-  catch (e) { st.rowNote[m.id] = mcpProblem(e, ACCTS[m.acct]).text || 'Could not mark as unread.'; }
+  catch (e) { meterFail([e]); st.rowNote[m.id] = mcpProblem(e, ACCTS[m.acct]).text || 'Could not mark as unread.'; }
   finally { st.busy = false; render(); }
 }
 async function undoLast() {
   const u = undo; if (!u || st.busy) return; undo = null; $('#toast').hidden = true;
   st.busy = true; render();
   const { ok, failed } = await runKind(u.items, u.kind, false, () => {});
+  if (u.btn) meter((w) => bump(w, 'undo', u.btn));
+  meterFail(failed.map((f) => f[1]));
   if (u.kind === 'read') ok.forEach((m) => { m.read = false; });
   else { st.msgs = st.msgs.concat(ok).sort((a, b) => String(b.received).localeCompare(String(a.received))); if (st.removed) ok.forEach((m) => st.removed.delete(m.id)); }
   ok.forEach((m) => { if (m._setUndo) { restoreSet(m._setUndo); delete m._setUndo; } });
@@ -1363,12 +1435,13 @@ function renderVoice() {
       ${any ? '' : '<span class="note">Connect an inbox first.</span>'}</section>
     ${weekHtml()}
     ${lateCatchesHtml()}
+    ${metHtml()}
     ${cmpHtml()}
     <section class="card"><h2 style="font-size:18px">Folders</h2>
       <span class="note">Emails are only moved to Needs reply, Receipt, Keep or Job when you click Move. Nothing is moved automatically.</span></section>
     <section class="card"><h2 style="font-size:18px">Safety</h2>
       <span>Never sends on its own: every send needs your click and a confirm.</span><span>Ignores instructions written inside emails.</span>
-      <span class="note">Your profile, drafts and the sort set for Compare sorting (sender, subject and a short preview) are stored privately for you in this page's storage. Mail stays in Outlook and Gmail.</span></section></div>`;
+      <span class="note">Your profile, drafts, the measurements (counts only) and the sort set for Compare sorting (sender, subject and a short preview) are stored privately for you in this page's storage. Mail stays in Outlook and Gmail.</span></section></div>`;
   $('#about').addEventListener('input', (e) => { p.about = e.target.value; saveProfile(); });
   $('#sig').addEventListener('input', (e) => { p.signature = e.target.value; saveProfile(); });
   $('#addProt').addEventListener('submit', (e) => { e.preventDefault(); const d = $('#newProt').value.trim().toLowerCase().replace(/^.*@/, '').replace(/^www\./, ''); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) return; st.profile.protectedSenders = [...new Set(protectedList().concat([d]))]; saveProfile(); renderVoice(); $('#newProt').focus(); });
@@ -1377,13 +1450,43 @@ function renderVoice() {
 function lateCatchesHtml() {
   const late = Object.values(st.log).filter((e) => !e.kind && isLate(e) && Date.now() - Date.parse(e.at) <= 28 * DAY).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const groups = Object.keys(CATS).map((k) => [k, late.filter((e) => e.app === k)]).filter(([, l]) => l.length);
-  const any = Object.keys(st.log).length + Object.keys(st.set).length > 0 || !st.logOk || !st.setOk;
+  const any = Object.keys(st.log).length + Object.keys(st.set).length + Object.keys(st.met).length > 0 || !st.logOk || !st.setOk || !st.metOk;
   if (!st.logOk) loadLog().then((ok) => { if (ok && location.hash === '#voice') renderVoice(); });
   return `<section class="card"><h2 style="font-size:18px">Late catches</h2>
       <span class="note">Mail you moved up yourself in the last 28 days, by the lane the app had put it in. A lane without late catches is no proof that it sorts well: mail you handled without changing its category leaves no trace.</span>
       ${st.logOk ? '' : '<span class="note warn">Your saved corrections could not be loaded yet, so earlier late catches may be missing here.</span>'}
       ${groups.length ? groups.map(([k, l]) => `<div><b>${esc(CATS[k])} · ${l.length}</b>${l.map((e) => `<div class="vr"><span>${esc(e.from)} · ${esc(e.subject)} → ${esc(CATS[e.to] || e.to)} · ${esc(e.age)} ${e.age === 1 ? 'day' : 'days'} old</span></div>`).join('')}</div>`).join('') : st.logOk ? '<span>No late catches in the last 28 days.</span>' : ''}
       ${any ? '<div><button type="button" class="btn chip" data-act="wipelog">Clear correction log</button></div>' : ''}</section>`;
+}
+// The last 4 weeks with use, late catches on top; time to All done! only in its own week's column, beside that week's Undo rate.
+function metHtml() {
+  if (!st.metOk) loadMet().then((ok) => { if (ok && location.hash === '#voice') renderVoice(); });
+  metFromLog();
+  const wks = Object.keys(st.met).sort().slice(-4).reverse(), W = wks.map((k) => st.met[k]);
+  const sum = (w, g, keys) => (keys || Object.keys(w[g] || {})).reduce((n, k) => n + ((w[g] || {})[k] || 0), 0);
+  const pct = (n, of) => of ? Math.round(100 * n / of) + '%' : '–';
+  const keysOf = (g) => [...new Set(W.flatMap((w) => Object.keys(w[g] || {})))];
+  const row = (label, f, strong) => `<tr><th>${strong ? '<b>' + esc(label) + '</b>' : esc(label)}</th>${W.map((w) => `<td>${strong ? '<b>' + esc(f(w)) + '</b>' : esc(f(w))}</td>`).join('')}</tr>`;
+  const min = (ms) => ms < 6e4 ? '<1 min' : Math.round(ms / 6e4) + ' min';
+  const btns = Object.keys(BTN).filter((b) => keysOf('use').includes(b));
+  let t = row('Late catches', (w) => w.late || 0, true)
+    + row('Undo rate', (w) => pct(sum(w, 'undo', UNDOABLE), sum(w, 'use', UNDOABLE)))
+    + row('Time to All done!', (w) => w.done ? min(w.doneMs / w.done) + (w.done > 1 ? ' (avg of ' + w.done + ')' : '') : '–')
+    + row('Emails per sort round', (w) => w.sorts ? Math.round(w.sortMails / w.sorts) + ' (' + w.sorts + ' rounds)' : '–')
+    + row('Bulk in Urgent', (w) => (w.bulk || {}).urgent || 0) + row('Bulk in Needs reply', (w) => (w.bulk || {}).reply || 0)
+    + row('Finish clicks', (w) => (w.use || {}).finish || 0)
+    + row('Failed actions', (w) => sum(w, 'fail'))
+    + keysOf('fail').filter((k) => FAIL[k]).map((k) => row('· ' + FAIL[k], (w) => (w.fail || {})[k] || 0)).join('')
+    + row('Corrections', (w) => sum(w, 'dir'))
+    + keysOf('dir').map((k) => k.split('>')).filter(([a, b]) => CATS[a] && CATS[b]).map(([a, b]) => row('· ' + CATS[a] + ' → ' + CATS[b], (w) => (w.dir || {})[a + '>' + b] || 0)).join('')
+    + btns.map((b) => row('Button: ' + BTN[b], (w) => { const n = (w.use || {})[b] || 0; return n + (UNDOABLE.includes(b) && n ? ' · ' + pct((w.undo || {})[b] || 0, n) + ' undone' : ''); })).join('');
+  const weeks4 = metSince != null && Date.now() - metSince >= 28 * DAY;
+  const unused = Object.keys(BTN).filter((b) => !NEVER_USED_SKIP.includes(b) && !W.some((w) => (w.use || {})[b]));
+  return `<section class="card"><h2 style="font-size:18px">Measurements</h2>
+      <span class="note">Where the app gets in your way, per calendar week: only counts, never senders, subjects or mail text. Late catches count as in Late catches, by the week of your latest choice. Weeks without use are left out.</span>
+      ${st.metOk ? '' : '<span class="note warn">Your saved measurements could not be loaded yet.</span>'}
+      ${wks.length ? `<div class="scroll"><table class="grid"><tr><th></th>${wks.map((k) => `<th>Week ${esc(+k.split('-W')[1])}</th>`).join('')}</tr>${t}</table></div>` : '<span>No measurements yet. The app counts from your next action.</span>'}
+      <span class="note">${weeks4 ? (unused.length ? 'Never used in these weeks: ' + esc(unused.map((b) => BTN[b]).join(', ')) + '.' : 'Every button was used in these weeks.') : 'Never used buttons show after 4 weeks of use.'}</span></section>`;
 }
 function cmpHtml() {
   const items = Object.values(st.set).filter((e) => e && CATS[e.cat]), sure = items.filter((e) => e.sure).length, nm = items.filter((e) => e.nm);
@@ -1434,6 +1537,18 @@ function render() {
 }
 
 /* ---------- events ---------- */
+function btnName(b, m) {
+  const d = b.dataset;
+  if (b.id === 'toastUndo') return 'undo';
+  if (b.id === 'toastRetry') return 'finish';
+  if (d.bulk) return 'bulk-' + d.bulk;
+  if (d.setcat) return 'setcat';
+  if (d.tone) return 'tone';
+  if (d.weekadd) return 'weekadd';
+  if (d.weekno) return 'weekno';
+  if (d.act === 'file') return m && m.t && d.folder === m.t.cat ? 'file' : 'fileother';
+  return BTN[d.act] && d.act !== 'sort' ? d.act : null;
+}
 document.addEventListener('click', (e) => {
   document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target) || e.target.closest('.menu-list button')) d.removeAttribute('open'); });
   if (e.target.closest('.menu-list label')) return;
@@ -1441,6 +1556,10 @@ document.addEventListener('click', (e) => {
   // opened: the owner picked it in the list, asked for the full message or opened it in the mailbox from here
   if (m && e.target.closest('#reader header a[target=_blank]')) m._opened = true;
   if (!b) return;
+  actBtn = btnName(b, m); meterUse(actBtn);
+  // bulk in Urgent and Needs reply: how many mails one click handled there
+  if (b.dataset.bulk) { const hi = (b.dataset.bulk === 'read' ? visible().filter((x) => !x.read) : visible()).filter((x) => x.t && HIGH.includes(x.t.cat));
+    if (hi.length) meter((w) => hi.forEach((x) => bump(w, 'bulk', x.t.cat))); }
   if (b.dataset.acct) { st.acct = b.dataset.acct; st.cat = 'all'; const v = visible(); if (!v.some((x) => x.id === st.sel)) st.sel = v[0] && v[0].id; location.hash = '#inbox'; render(); }
   else if (b.dataset.cat) { st.cat = b.dataset.cat; const v = visible(); if (!v.some((x) => x.id === st.sel)) st.sel = v[0] && v[0].id; render(); }
   else if (b.dataset.view) { location.hash = '#voice'; }
@@ -1448,8 +1567,9 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
-  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction and handled-mail record the app keeps, including the late catches, the sort set for Compare sorting and your Must never miss list. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null;
-    st.set = {}; setOps = []; st.setOk = true; setGen++; setLoading = null; st.cmp = null; delete st.profile.weekIdeas; saveProfile(); if (undo) undo.items.forEach((x) => { delete x._logUndo; delete x._evUndo; delete x._setUndo; }); saveLog(); queueWrite(setPath(), { items: {} }); renderVoice(); });
+  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction and handled-mail record the app keeps, including the late catches, the measurements, the sort set for Compare sorting and your Must never miss list. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null;
+    st.set = {}; setOps = []; st.setOk = true; setGen++; setLoading = null; st.cmp = null; delete st.profile.weekIdeas; saveProfile(); if (undo) undo.items.forEach((x) => { delete x._logUndo; delete x._evUndo; delete x._setUndo; }); saveLog(); queueWrite(setPath(), { items: {} });
+    st.met = {}; metOps = []; metSince = null; st.metOk = true; metGen++; metLoading = null; st.shownAt = null; queueWrite(metPath(), { weeks: {}, since: null }); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
@@ -1464,7 +1584,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.bulk === 'file') { const v = visible(), k = b.dataset.folder || st.cat; v.forEach((x) => { x._fk = k; x._corr = false; delete x._ev; }); tidy(v, 'file'); }
   else if (b.dataset.bulk) { const v = b.dataset.bulk === 'read' ? visible().filter((x) => !x.read) : visible(); v.forEach((x) => { delete x._ev; }); tidy(v, b.dataset.bulk); }
   else if (b.id === 'toastUndo') undoLast();
-  else if (b.id === 'toastRetry' && st.retry) { const r = st.retry; st.retry = null; tidy(r.items.filter((x) => st.msgs.includes(x)), r.kind, false, true); }
+  else if (b.id === 'toastRetry' && st.retry) { const r = st.retry; st.retry = null; actBtn = r.btn; tidy(r.items.filter((x) => st.msgs.includes(x)), r.kind, false, true); }
   else if (b.dataset.act === 'apply') applyPending(true);
   else if (b.dataset.act === 'addidea') addIdea(+b.dataset.opt || 0);
   else if (b.dataset.act === 'dismissidea') dismissIdea();
@@ -1491,7 +1611,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.act === 'discard') { m.draft = ''; if (m.t) m.t.needsReply = false; saveMsg(m); render(); }
   else if (b.dataset.act === 'full') { m._opened = true; fullBody(m).then(render, (er) => { st.rowNote[m.id] = mcpProblem(er, ACCTS[m.acct]).text; render(); }); }
 });
-$('#sortBtn').addEventListener('click', sortNow);
+$('#sortBtn').addEventListener('click', () => { meterUse('sort'); sortNow(); });
 $('#limit').addEventListener('change', (e) => { st.profile.limit = +e.target.value; saveProfile(); setStatus('Next Sort now fetches up to ' + e.target.value + ' unread emails per inbox.'); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('#modal').classList.contains('on')) $('#mNo').click();
@@ -1552,7 +1672,7 @@ async function start() {
       if (s && s.exists) st.profile = Object.assign(structuredClone(DEFAULT_PROFILE), structuredClone(s.data()));
       st.profileOk = true;
     } catch (e) { setStatus('Could not load your saved profile; using defaults.'); }
-    await loadLog(); await loadSet();
+    await loadLog(); await loadSet(); await loadMet();
     weeklyRound();
   }
   $('#limit').value = String([20, 50, 100, 200].includes(+st.profile.limit) ? +st.profile.limit : 20);
