@@ -173,8 +173,6 @@ input[type=text]{width:100%;min-height:44px;padding:0 12px;border:1px solid var(
 {
 const CATS = { urgent: 'Urgent', reply: 'Needs reply', receipt: 'Receipt', keep: 'Keep', jobs: 'Job', other: 'Other', fyi: 'FYI', news: 'Newsletter' };
 // categories that also have their own folder (Outlook) and label (Gmail)
-// label (Gmail) and category (Outlook connector) on a sent unsubscribe email, so style learning skips it
-const UNSUB_LABEL = 'Unsubscribed';
 const FOLDERS = { reply: 'Needs reply', receipt: 'Receipt', keep: 'Keep', jobs: 'Job' };
 const FOLDER_COLOR = { Keep: 'LABEL_COLOR_PRESET_PINK', 'Needs reply': 'LABEL_COLOR_PRESET_BLUE', Job: 'LABEL_COLOR_PRESET_TEAL', Receipt: 'LABEL_COLOR_PRESET_ORANGE' };
 // Needs reply stays in the app by default: moving it out of the inbox would take it out of the list before Claude drafts a reply
@@ -341,24 +339,19 @@ const GMAIL = {
   async unsubMail(m, r) {
     const d = await call(this.server, 'create_draft', { to: [r.to], subject: r.subject, body: r.body });
     if (!d || !d.id) throw { code: 'tool_error', message: 'Gmail did not create the unsubscribe email.' };
-    const s = await call(this.server, 'send_message', { draftId: d.id });
-    // the sender wrote this text: the Unsubscribed label keeps it out of learning the owner's style (sent())
-    try {
-      let tid = s && (s.threadId || (s.message && s.message.threadId));
-      if (!tid) { const p = await call(this.server, 'search_threads', { query: 'in:sent to:' + r.to, pageSize: 1, view: 'THREAD_VIEW_IDS_ONLY' }); tid = p && p.threads && p.threads[0] && p.threads[0].id; }
-      const id = tid && await this.labelId(UNSUB_LABEL);
-      if (!id) throw 0;
-      await call(this.server, 'label_thread', { threadId: tid, labelIds: [id] });
-    } catch (e) { r.unlabelled = true; }
+    await call(this.server, 'send_message', { draftId: d.id });
     return r.to;
   },
   async sent() {
-    const p = await call(this.server, 'search_threads', { query: 'in:sent -label:' + UNSUB_LABEL.toLowerCase(), pageSize: 10, view: 'THREAD_VIEW_IDS_ONLY' });
+    const p = await call(this.server, 'search_threads', { query: 'in:sent', pageSize: 10, view: 'THREAD_VIEW_IDS_ONLY' });
     const bodies = [];
     for (const t of ((p && p.threads) || []).slice(0, 10)) {
       try {
         const th = await call(this.server, 'get_thread', { threadId: t.id, messageFormat: 'PLAIN_TEXT' }, RO);
-        for (const msg of (th.messages || [])) if ((msg.labelIds || []).includes('SENT')) bodies.push(String(msg.plaintextBody || ''));
+        // only replies in a conversation someone else started: a mail that starts a thread, such as an unsubscribe
+        // email whose text the newsletter sender wrote, never counts as the owner's writing style
+        const ms = th.messages || [], sent = (x) => (x.labelIds || []).includes('SENT');
+        if (ms.length && !sent(ms[0])) for (const msg of ms) if (sent(msg)) bodies.push(String(msg.plaintextBody || ''));
       } catch (e) {}
     }
     return bodies;
@@ -870,15 +863,14 @@ const gmailLink = (m) => safeUrl(m.link) || 'https://mail.google.com/mail/u/0/#a
 function unsubText(r, A) {
   const end = ' This cannot be undone.';
   if (r.kind === 'oneclick') return 'MailMonkey sends a one-click unsubscribe request to ' + hostOf(r.url) + ' for your ' + A.label + ' account.' + end;
-  if (r.kind === 'mail') return 'MailMonkey sends an unsubscribe email to ' + r.to + ' from your ' + A.label + ' account and marks it ' + UNSUB_LABEL + ' in your sent mail, so it is not used to learn your writing style.' + end;
+  if (r.kind === 'mail') return 'MailMonkey sends an unsubscribe email to ' + r.to + ' from your ' + A.label + ' account. It is not used to learn your writing style.' + end;
   if (r.kind === 'page') return 'MailMonkey opens the unsubscribe page on ' + hostOf(r.url) + ' in a new tab, where you finish for your ' + A.label + ' account.' + end;
   return (r.noraw ? 'Gmail did not give MailMonkey the unsubscribe details of this email. ' : '') + 'MailMonkey opens this email in Gmail, where you finish with Gmail\'s Unsubscribe button for your Gmail account.' + end;
 }
 function openTab(url) { const w = window.open(url, '_blank'); if (w) w.opener = null; return !!w; }
 async function unsubDo(m, r, A, who) {
   if (r.kind === 'oneclick') { await A.oneClick(m); return 'Unsubscribed from ' + who + ' with a one-click request to ' + hostOf(r.url) + '.'; }
-  if (r.kind === 'mail') { const to = await A.unsubMail(m, r);
-    return 'Unsubscribe email for ' + who + ' sent to ' + to + ' from your ' + A.label + ' account.' + (r.unlabelled ? ' MailMonkey could not label it ' + UNSUB_LABEL + ': add that label in Gmail so it is not used to learn your writing style.' : ''); }
+  if (r.kind === 'mail') return 'Unsubscribe email for ' + who + ' sent to ' + (await A.unsubMail(m, r)) + ' from your ' + A.label + ' account.';
   const page = r.kind === 'page', url = page ? r.url : gmailLink(m);
   if (!openTab(url)) return 'The new tab was blocked, so nothing was opened or sent for ' + who + '.';
   return page ? 'Opened the unsubscribe page of ' + who + ' in a new tab: finish there.' : 'Opened the email from ' + who + ' in Gmail: finish there with Gmail\'s Unsubscribe button.';
