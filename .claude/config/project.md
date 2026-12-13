@@ -55,6 +55,11 @@ the owner intends. Review reports what stands in the way, Triage amends the spec
 sets its status to `accepted` and commits and pushes it to `main`. It works in a temporary copy
 and needs no contract, stack or hooks.
 
+The Loop type "Bugfix" repairs one bug from `.ai/bugfix/<name>/report.md`. It has no Director
+or Supervisor and follows a fixed route: Build, Review, Triage on a FAIL, then Acceptance. The
+start version of Gewenst gedrag and Acceptatie is the assignment; Build writes only under
+Reparatie. It uses the same contract, stack and hooks as an implementation Loop.
+
 ### Validate a spec
 
 `.claude/skills/validate-spec.md`.
