@@ -181,6 +181,7 @@ const AUTO_DEFAULT = { reply: false };
 const TRIAGE_V = 5; // bump when the categories change, so older sorts are redone
 // What's new, newest first. Every feature that changes the app adds one entry on top (.claude/rules/workflow.md → Specs).
 const VERSIONS = [
+  { v: 10, date: '2026-12-13', text: 'After an unsubscribe email, the message names the sender, its domain and your account, says the email is in your Sent folder, and that senders usually stop within a few days.' },
   { v: 9, date: '2026-12-13', text: 'When Unsubscribe fails because the Claude app still runs an old Outlook connector, the message tells you to restart the Claude app instead of saying Outlook could not be reached.' },
   { v: 8, date: '2026-12-13', text: 'Your voice shows which version you run and what each version changed. After an update you see a notice once.' },
   { v: 7, date: '2026-12-13', text: 'Newsletters get an Unsubscribe button: you see what MailMonkey will do, confirm, and it unsubscribes for you.' },
@@ -882,7 +883,7 @@ function unsubText(r, A) {
 function openTab(url) { const w = window.open(url, '_blank'); if (w) w.opener = null; return !!w; }
 async function unsubDo(m, r, A, who) {
   if (r.kind === 'oneclick') { await A.oneClick(m); return 'Unsubscribed from ' + who + ' with a one-click request to ' + hostOf(r.url) + '.'; }
-  if (r.kind === 'mail') return 'Unsubscribe email for ' + who + ' sent to ' + (await A.unsubMail(m, r)) + ' from your ' + A.label + ' account.';
+  if (r.kind === 'mail') { const to = String(await A.unsubMail(m, r)), dom = to.split('@').pop().split('?')[0]; return 'Unsubscribe email sent to ' + who + (dom && dom !== to ? ' (' + dom + ')' : '') + ' from your ' + A.label + ' account. It is in your Sent folder; senders usually stop within a few days.'; }
   const page = r.kind === 'page', url = page ? r.url : gmailLink(m);
   if (!openTab(url)) return 'The new tab was blocked, so nothing was opened or sent for ' + who + '.';
   return page ? 'Opened the unsubscribe page of ' + who + ' in a new tab: finish there.' : 'Opened the email from ' + who + ' in Gmail: finish there with Gmail\'s Unsubscribe button.';
