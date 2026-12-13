@@ -155,6 +155,7 @@ input[type=text]{width:100%;min-height:44px;padding:0 12px;border:1px solid var(
     <span id="sortLbl">Sort now</span>
   </button>
 </header>
+<div class="pending" id="upd" role="status" style="margin:10px" hidden></div>
 <div class="wrap">
   <nav id="nav" aria-label="Inboxes and categories"></nav>
   <section class="list" id="list" aria-label="Messages"></section>
@@ -178,6 +179,17 @@ const FOLDER_COLOR = { Keep: 'LABEL_COLOR_PRESET_PINK', 'Needs reply': 'LABEL_CO
 // Needs reply stays in the app by default: moving it out of the inbox would take it out of the list before Claude drafts a reply
 const AUTO_DEFAULT = { reply: false };
 const TRIAGE_V = 5; // bump when the categories change, so older sorts are redone
+// What's new, newest first. Every feature that changes the app adds one entry on top (.claude/rules/workflow.md → Specs).
+const VERSIONS = [
+  { v: 8, date: '2026-12-13', text: 'Your voice shows which version you run and what each version changed. After an update you see a notice once.' },
+  { v: 7, date: '2026-12-13', text: 'Newsletters get an Unsubscribe button: you see what MailMonkey will do, confirm, and it unsubscribes for you.' },
+  { v: 6, date: '2026-12-13', text: 'No change in the app. New versions now come through a tested Loop that you accept before they go live.' },
+  { v: 5, date: '2026-12-13', text: 'Measurements in Your voice: per week the app counts where it gets in your way, such as late catches, Undos, failed actions and unused buttons.' },
+  { v: 4, date: '2026-12-13', text: 'Once a week the app suggests up to three rules from patterns in your choices, each with checked evidence and its exceptions.' },
+  { v: 3, date: '2026-12-12', text: 'Compare sorting: a fixed set from your own decisions shows whether a new way of sorting is better, and whether it misses mail you must never miss.' },
+  { v: 2, date: '2026-12-12', text: 'Claude gets your recent category corrections as examples when it sorts, so new mail is sorted the way you would.' },
+  { v: 1, date: '2026-12-12', text: 'The app also notes when you keep a category or handle an email, not only when you correct one, so rule ideas and sorting checks can count sure cases.' }];
+const VERSION = VERSIONS[0];
 const DEFAULT_PROFILE = { about: '', signature: '', rules: [
   { text: 'Answer the question in the first line.', on: true },
   { text: 'Never agree to a meeting time or price without a [TODO] for me to confirm.', on: true }
@@ -1546,7 +1558,11 @@ function renderVoice() {
       <span class="note">Emails are only moved to Needs reply, Receipt, Keep or Job when you click Move. Nothing is moved automatically.</span></section>
     <section class="card"><h2 style="font-size:18px">Safety</h2>
       <span>Never sends on its own: every send needs your click and a confirm.</span><span>Ignores instructions written inside emails.</span>
-      <span class="note">Your profile, drafts, the measurements (counts only) and the sort set for Compare sorting (sender, subject and a short preview) are stored privately for you in this page's storage. Mail stays in Outlook and Gmail.</span></section></div>`;
+      <span class="note">Your profile, drafts, the measurements (counts only), the sort set for Compare sorting (sender, subject and a short preview) and the last version you saw are stored privately for you in this page's storage. Mail stays in Outlook and Gmail.</span></section>
+    <section class="card" id="version"><h2 style="font-size:18px">Version</h2>
+      <span>Version ${VERSION.v} · released ${esc(VERSION.date)}</span>
+      <b>What's new</b>
+      ${VERSIONS.map((x) => `<div class="vr"><span><b>Version ${x.v}</b> · ${esc(x.date)}<br>${esc(x.text)}</span></div>`).join('')}</section></div>`;
   $('#about').addEventListener('input', (e) => { p.about = e.target.value; saveProfile(); });
   $('#sig').addEventListener('input', (e) => { p.signature = e.target.value; saveProfile(); });
   $('#addProt').addEventListener('submit', (e) => { e.preventDefault(); const d = $('#newProt').value.trim().toLowerCase().replace(/^.*@/, '').replace(/^www\./, ''); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) return; st.profile.protectedSenders = [...new Set(protectedList().concat([d]))]; saveProfile(); renderVoice(); $('#newProt').focus(); });
@@ -1634,6 +1650,17 @@ function renderHeader() {
   $('#sortBtn').disabled = st.sorting || !okAccts().length;
   $('#sortLbl').textContent = st.sorting ? 'Sorting…' : 'Sort now';
 }
+// The update notice: shown until the owner closes it or opens What's new; only the seen version number is stored.
+const verPath = () => `data/users/${st.uid}/version`;
+function renderUpd() {
+  const el = $('#upd'); el.hidden = !st.updNote;
+  el.innerHTML = st.updNote ? `<span>Updated to version ${VERSION.v}.</span><button type="button" class="btn chip primary" data-act="whatsnew">What's new</button><button type="button" class="btn chip" data-act="closeupd">Close</button>` : '';
+}
+// A failed save only means the notice shows again next time, so it stays silent (no storage error).
+function seenUpdate() {
+  st.updNote = false; renderUpd();
+  if (st.db && st.uid) { const p = verPath(); chains[p] = (chains[p] || Promise.resolve()).then(() => st.db.doc(p).set({ seen: VERSION.v })).catch(() => {}); }
+}
 function render() {
   const voice = location.hash === '#voice';
   $('#voice').hidden = !voice; $('#list').hidden = voice; $('#reader').hidden = voice;
@@ -1668,13 +1695,15 @@ document.addEventListener('click', (e) => {
   if (b.dataset.acct) { st.acct = b.dataset.acct; st.cat = 'all'; const v = visible(); if (!v.some((x) => x.id === st.sel)) st.sel = v[0] && v[0].id; location.hash = '#inbox'; render(); }
   else if (b.dataset.cat) { st.cat = b.dataset.cat; const v = visible(); if (!v.some((x) => x.id === st.sel)) st.sel = v[0] && v[0].id; render(); }
   else if (b.dataset.view) { location.hash = '#voice'; }
+  else if (b.dataset.act === 'whatsnew') { seenUpdate(); location.hash = '#voice'; render(); $('#version').scrollIntoView(); }
+  else if (b.dataset.act === 'closeupd') seenUpdate();
   else if (b.dataset.id) { st.sel = b.dataset.id; const p = st.msgs.find((x) => x.id === st.sel); if (p) p._opened = true; render(); if (window.innerWidth < 900) $('#reader').scrollIntoView({ behavior: 'smooth' }); }
   else if (b.dataset.tone && m) rewrite(m, b.dataset.tone);
   else if (b.dataset.rule) { const r = st.profile.rules[+b.dataset.rule]; r.on = !r.on; saveProfile(); renderVoice(); }
   else if (b.dataset.delprot) { st.profile.protectedSenders = protectedList().filter((d) => d !== b.dataset.delprot); saveProfile(); renderVoice(); }
-  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction and handled-mail record the app keeps, including the late catches, the measurements, the sort set for Compare sorting and your Must never miss list. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null;
+  else if (b.dataset.act === 'wipelog') ask('Clear the correction log?', 'This removes every category correction and handled-mail record the app keeps, including the late catches, the measurements, the sort set for Compare sorting, your Must never miss list and the last version you saw. Your mail and rules stay as they are.', 'Clear').then((yes) => { if (!yes) return; st.log = {}; logGone.clear(); logStored = {}; st.logOk = true; logGen++; logLoading = null;
     st.set = {}; setOps = []; st.setOk = true; setGen++; setLoading = null; st.cmp = null; delete st.profile.weekIdeas; saveProfile(); if (undo) undo.items.forEach((x) => { delete x._logUndo; delete x._evUndo; delete x._setUndo; }); saveLog(); queueWrite(setPath(), { items: {} });
-    st.met = {}; metOps = []; st.metOk = true; metGen++; metLoading = null; st.shownAt = null; queueWrite(metPath(), { weeks: {} }); renderVoice(); });
+    st.met = {}; metOps = []; st.metOk = true; metGen++; metLoading = null; st.shownAt = null; queueWrite(metPath(), { weeks: {} }); queueWrite(verPath(), { seen: 0 }); renderVoice(); });
   else if (b.dataset.forgetdeclined) { st.profile.declinedIdeas = []; delete st.profile.dismissedRules; saveProfile(); renderVoice(); }
   else if (b.dataset.delage) { st.profile.ageRules = (st.profile.ageRules || []).filter((_, n) => n !== +b.dataset.delage); saveProfile(); renderVoice(); }
   else if (b.dataset.delmatch) { st.profile.matchRules = (st.profile.matchRules || []).filter((_, n) => n !== +b.dataset.delmatch); saveProfile(); renderVoice(); }
@@ -1772,15 +1801,21 @@ async function start() {
   const [mcp, sample, db, user] = await Promise.all([use('mcp'), use('sample'), use('db'), use('user')]);
   Object.assign(st, { mcp, sample, db }); st.ai = !!sample;
   if (db && user) {
+    let seen = 0;
     try {
       st.uid = await user.id();
       const s = await Promise.race([db.doc(`data/users/${st.uid}/profile`).get(), new Promise((_, no) => setTimeout(no, 10000))]);
       if (s && s.exists) st.profile = Object.assign(structuredClone(DEFAULT_PROFILE), structuredClone(s.data()));
       st.profileOk = true;
     } catch (e) { setStatus('Could not load your saved profile; using defaults.'); }
+    try {
+      const s = st.uid && await Promise.race([db.doc(verPath()).get(), new Promise((_, no) => setTimeout(no, 10000))]);
+      seen = s && s.exists ? +s.data().seen || 0 : 0;
+    } catch (e) {}
+    st.updNote = seen < VERSION.v; renderUpd();
     await loadLog(); await loadSet(); await loadMet();
     weeklyRound();
-  }
+  } else { st.updNote = true; renderUpd(); }
   $('#limit').value = String([20, 50, 100, 200].includes(+st.profile.limit) ? +st.profile.limit : 20);
   await checkAll();
 }

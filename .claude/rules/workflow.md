@@ -25,6 +25,10 @@ tool name) belongs to the app, a test or a spec: refer to it, do not copy it. Ke
 New work starts from `.ai/features/<name>/spec.md` (PromptManager's PRD format). When a
 feature is fully built, its folder moves to `.ai/features/.archive/<name>/`.
 
+Every feature that changes the app raises the version number by one and adds a line on top of
+What's new (`VERSIONS` in `inbox-app/index.html`): number, date, and one or two sentences on
+what the owner notices. A change to tests or docs only gets no version.
+
 ## Self-check
 
 Before handing over: correct, consistent, complete, and no more than the task needs.
