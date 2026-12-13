@@ -348,10 +348,9 @@ const GMAIL = {
     for (const t of ((p && p.threads) || []).slice(0, 10)) {
       try {
         const th = await call(this.server, 'get_thread', { threadId: t.id, messageFormat: 'PLAIN_TEXT' }, RO);
-        // only replies in a conversation someone else started: a mail that starts a thread, such as an unsubscribe
-        // email whose text the newsletter sender wrote, never counts as the owner's writing style
-        const ms = th.messages || [], sent = (x) => (x.labelIds || []).includes('SENT');
-        if (ms.length && !sent(ms[0])) for (const msg of ms) if (sent(msg)) bodies.push(String(msg.plaintextBody || ''));
+        // the first mail of a thread never counts: an unsubscribe email, whose text the newsletter sender wrote,
+        // always starts its own thread; the owner's replies, also in threads they started, do count
+        (th.messages || []).forEach((msg, i) => { if (i > 0 && (msg.labelIds || []).includes('SENT')) bodies.push(String(msg.plaintextBody || '')); });
       } catch (e) {}
     }
     return bodies;
