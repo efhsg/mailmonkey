@@ -1,7 +1,7 @@
 # Functionele specificatie: frictiemetingen
 
 **Feature-map:** `.ai/features/05-frictiemetingen/`
-**Status:** draft
+**Status:** accepted
 **Feature-slug:** frictie
 **Aangemaakt:** 2026-12-10
 
@@ -13,7 +13,7 @@
 
 Verbeteren gebeurt nu op klachten van de eigenaar. Dat werkt, maar mist wat niet opvalt: knoppen die nooit gebruikt worden, acties die vaak mislukken, en vooral mail die te laat gezien wordt. De review noemde late vangsten de belangrijkste meting, en waarschuwde dat snelheid alleen niets zegt: sneller kan ook meer bulk uit vermoeidheid betekenen. De metingen bevatten alleen getallen, zodat ze veilig te delen zijn met een ontwikkelsessie.
 
-**Geparkeerd** tot OP-frictie-A beantwoord is: de belangrijkste gebruiker, een ontwikkelsessie, kan de metingen nog niet lezen. De late vangsten per lane toont het keuzelogboek al.
+**Bouwvoorwaarde (SPEC-leren §2.3, V5):** Start pas als een Claude Code-sessie één handmatig aangemaakt metingsdocument uit de privé-opslag van de eigenaar heeft kunnen lezen. De late vangsten per lane toont het keuzelogboek al.
 
 Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 
@@ -25,7 +25,6 @@ Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 |-------|-----|-----------------|
 | Eigenaar | Bekijkt de weekmetingen | eigenaar |
 | MailMonkey (de app) | Telt en bewaart weektotalen | schrijft in de eigen privé-opslag |
-| Ontwikkelsessie | Leest weektotalen om verbeteringen voor te stellen | lezer, alleen getallen |
 
 ---
 
@@ -49,7 +48,7 @@ Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 ### Niet in scope
 
 - Afzenders, onderwerpen of mailtekst in de metingen — alleen getallen, zodat delen met een ontwikkelsessie veilig is.
-- De wekelijkse ontwikkelronde zelf — hangt af van de vraag of een ontwikkelsessie de privé-opslag kan lezen (SPEC-leren V5).
+- De wekelijkse ontwikkelronde en verbetervoorstellen — die horen bij SPEC-leren §2.3.
 - Doelen of alarmen op de metingen — eerst meten, daarna pas normen.
 - Treffer-score per categorie — om dezelfde reden als in keuzelogboek §3; hoort bij sorteerkwaliteit.
 
@@ -58,10 +57,9 @@ Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 ## 4. Happy path **[verplicht]**
 
 1. De eigenaar gebruikt de app een week zoals altijd.
-2. De app telt bij elke actie mee en bewaart per kalenderweek één totaal.
+2. De app telt bij elke actie mee en bewaart per kalenderweek één totaal met alleen getallen in de privé-opslag van de eigenaar.
 3. De eigenaar opent Your voice → Metingen.
 4. De app toont de laatste 4 weken, met late vangsten bovenaan.
-5. Een ontwikkelsessie leest dezelfde weektotalen en stelt een verbetering voor in `.ai/design/FEATURES.md`.
 
 ---
 
@@ -96,9 +94,3 @@ Bron: `.ai/design/SPEC-leren.md` §2.1 en `.ai/design/REVIEW-SPEC-leren.md`.
 - **Blokkeert-door:** de wekelijkse ontwikkelronde (SPEC-leren §2.3).
 - **Effect op bestaande data:** geen.
 - **Effect op bestaande gebruikers:** een nieuw overzicht onder Your voice; de mailflow verandert niet.
-
----
-
-## 10. Open punten **[optioneel]**
-
-- **OP-frictie-A** — Kan een ontwikkelsessie de privé-opslag van de artifact lezen (SPEC-leren V5)? Zo niet, dan blijft deze spec geparkeerd of krimpt hij tot wat de eigenaar zelf gebruikt. Beslist: ontwikkelaar, vóór de bouw.
