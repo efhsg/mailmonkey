@@ -1,6 +1,6 @@
 # Functionele specificatie: frictiemetingen
 
-**Feature-map:** `.ai/features/05-frictiemetingen/`
+**Feature-map:** `.ai/features/.archive/05-frictiemetingen/`
 **Status:** accepted
 **Feature-slug:** frictie
 **Aangemaakt:** 2026-12-10
