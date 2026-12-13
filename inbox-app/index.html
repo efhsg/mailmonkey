@@ -548,10 +548,13 @@ function pickExamples(batch, v) {
 const sortExamples = (batch, v) => pickExamples(batch, v).map((e) => ({ from: String(e.from || '') + ' <' + (e.addr || '') + '>', subject: e.subject, sorted_as: e.app, owner_chose: e.to }));
 // v: the sorting variant (default the owner's standard); ex: fixed examples, as Compare sorting uses.
 async function triage(all, v, ex) {
-  const list = [];
+  const list = [], floor = new Map();
   for (const m of all) {
     const r = ruleFor(m);
-    if (r) m._t = { cat: r.cat, summary: String(m.preview || m.subject || '').slice(0, 140), why: r.why, needsReply: SENDS_REPLY.includes(r.cat), v: TRIAGE_V, rule: true };
+    const rt = r && { cat: r.cat, summary: String(m.preview || m.subject || '').slice(0, 140), why: r.why, needsReply: SENDS_REPLY.includes(r.cat), v: TRIAGE_V, rule: true };
+    // A protected sender's mail with a Needs reply rule still goes to Claude, so a deadline mail can stay in Urgent.
+    if (r && r.cat === 'reply' && isProtected(m)) floor.set(m, rt);
+    if (r && !floor.has(m)) m._t = rt;
     else list.push(m);
   }
   if (!list.length) return;
@@ -570,6 +573,7 @@ async function triage(all, v, ex) {
     const cat = CATS[r.category] ? r.category : 'other';
     m._t = { cat, summary: String(r.summary || '').slice(0, 200), why: String(r.why || '').slice(0, 300), needsReply: !!r.needs_reply && !['news', 'receipt', 'jobs', 'keep'].includes(cat), v: TRIAGE_V };
   }
+  floor.forEach((rt, m) => { if (!m._t || LEVEL(m._t.cat) > LEVEL(rt.cat)) m._t = rt; });
 }
 async function fullBody(m) {
   if (m.body != null) return m.body;
@@ -894,7 +898,7 @@ function applyRule(i) {
     else st.profile.senderRules = Object.assign({}, st.profile.senderRules, { [i.key]: i.cat });
     st.msgs.forEach((x) => {
       const hit = i.type === 'match' ? matchHit(i.rule, x) : senderHit(i.key, x);
-      if (hit && (!x.t || x.t.cat !== i.cat)) { x.t = Object.assign({}, x.t, { cat: i.cat, needsReply: SENDS_REPLY.includes(i.cat), v: TRIAGE_V, rule: true, why: 'Your rule: ' + i.explain }); saveMsg(x); }
+      if (hit && (!x.t || x.t.cat !== i.cat) && !(isProtected(x) && x.t && LEVEL(x.t.cat) < LEVEL(i.cat))) { x.t = Object.assign({}, x.t, { cat: i.cat, needsReply: SENDS_REPLY.includes(i.cat), v: TRIAGE_V, rule: true, why: 'Your rule: ' + i.explain }); saveMsg(x); }
     });
   }
   saveProfile(); render(); toast('Rule added: ' + i.explain.replace(/ Fits .*$/, ''), false);
@@ -936,7 +940,7 @@ function ruleEvidence(i, extra) {
   const prot = isProtected({ from: { address: 'x@' + dom } }) || obs.some((o) => isProtected(asMail(o)));
   const ok = same.some((o) => o.corr) && !(prot && (!HIGH.includes(i.cat) || down)) && !(i.type === 'domain' && noDomainRule(dom))
     && (down ? obs.length >= 6 && !exc.length : obs.length >= 4 && same.length >= 0.8 * obs.length);
-  return { ok, n: obs.length, same: same.length, saved: same.filter((o) => o.corr).length,
+  return { ok, down, n: obs.length, same: same.length, saved: same.filter((o) => o.corr).length,
     exc: exc.map((o) => ({ from: o.from, subject: o.subject, what: 'you put it in ' + CATS[o.out] })) };
 }
 // Recounts an age rule: what the owner did with mail in this lane older than the given days.
@@ -983,9 +987,10 @@ function roundPatterns() {
   return pats.sort((a, b) => best(b) - best(a)).slice(0, 10);
 }
 // Runs when the app opens, at most once per 7 days and after 30 new log events. Nothing is added without the owner's Add.
+const NUMBER = /\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|dozen|all of|none of|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf|twintig)\b/i;
 async function weeklyRound() {
   const p = st.profile, last = Date.parse(p.ruleRoundAt || '') || 0;
-  if (st.round || !st.ai || !st.sample || !st.uid || !st.logOk || Date.now() - last < 7 * DAY) return;
+  if (st.round || !st.ai || !st.sample || !st.uid || !st.profileOk || !st.logOk || Date.now() - last < 7 * DAY) return;
   if (Object.values(st.log).filter((e) => e && Date.parse(e.at) > last).length < 30) return;
   st.round = true;
   try {
@@ -1005,9 +1010,8 @@ async function weeklyRound() {
       for (const r of (out && Array.isArray(out.proposals) ? out.proposals : [])) {
         const f = forms[String(r && r.form_id)]; if (!f) continue;
         const ev = evidenceOf(f), explain = String(r.explain || '').slice(0, 200);
-        // Only the app's own count holds: a number from Claude that differs from it drops the proposal.
-        const known = [ev.n, ev.same, ev.exc.length, f.rule && f.rule.days].filter((x) => x != null).map(String);
-        if (!ev.ok || String(r.cases) !== String(ev.n) || (explain.match(/\d+/g) || []).some((x) => !known.includes(x))) continue;
+        // Only the app's own count holds: a wrong count, or any number in the explanation, drops the proposal.
+        if (!ev.ok || String(r.cases) !== String(ev.n) || NUMBER.test(explain)) continue;
         if (!picked.some((x) => ruleSig(x, x.cat) === ruleSig(f, f.cat))) picked.push(Object.assign({ type: f.type, cat: f.cat, explain, saved: ev.saved }, f.key ? { key: f.key } : {}, f.rule ? { rule: f.rule } : {}, f.sig ? { sig: f.sig } : {}));
       }
     }
@@ -1535,6 +1539,7 @@ async function start() {
       st.uid = await user.id();
       const s = await Promise.race([db.doc(`data/users/${st.uid}/profile`).get(), new Promise((_, no) => setTimeout(no, 10000))]);
       if (s && s.exists) st.profile = Object.assign(structuredClone(DEFAULT_PROFILE), structuredClone(s.data()));
+      st.profileOk = true;
     } catch (e) { setStatus('Could not load your saved profile; using defaults.'); }
     await loadLog(); await loadSet();
     weeklyRound();
